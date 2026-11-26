@@ -13,6 +13,7 @@ import { Button, Drawer, Flex, Spin, Typography } from "antd";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "./brick360-public.module.css";
+import { LockOutlined } from "@ant-design/icons";
 
 // LandingHeader is fixed to the top of the viewport at this height (see
 // custom-pages/landing/header.tsx) - the page starts below it, and on mobile
@@ -29,7 +30,37 @@ interface Brick360PublicClientProps {
   slug: string;
   project: LvnzyProject;
   breadcrumbs: BreadcrumbItem[];
+  // FAQ added by the admin SEO view (project.seo.faq) - also in the page's
+  // FAQPage JSON-LD
+  faq?: { question: string; answer: string }[];
 }
+
+// TEMP: placeholder FAQ to preview the section's layout on a report - shown
+// only when the project has no admin-added FAQ. Not part of the FAQPage
+// JSON-LD (that's built from project.seo.faq in page.tsx). Set to false or
+// delete this block (and its use below) before shipping.
+const SHOW_DUMMY_FAQ = false;
+const dummyFaq = (name: string) => [
+  {
+    question: `Is ${name} a good investment?`,
+    answer: `${name} scores well on location and developer track record in this Brick360 report. Compare its price per sqft with nearby projects and check the pillar scores above before deciding.`,
+  },
+  {
+    question: `What is the price per sqft at ${name}?`,
+    answer:
+      "Current listed prices start at around ₹9,000/sqft, varying by configuration and floor. See the pricing section of the report for the latest unit-wise figures.",
+  },
+  {
+    question: `Is ${name} RERA registered?`,
+    answer:
+      "Yes. The project's RERA registration number and completion timeline are listed in the report, sourced from the state RERA portal.",
+  },
+  {
+    question: `When is possession expected at ${name}?`,
+    answer:
+      "Possession is expected as per the RERA completion date. Delays on the developer's past projects are covered under the developer pillar.",
+  },
+];
 
 // Public, server-rendered Brick360 report (/brick360/[slug]): the same
 // Brick360Inline view brickchat shows, without the chat - every section is
@@ -42,7 +73,12 @@ export default function Brick360PublicClient({
   slug,
   project,
   breadcrumbs,
+  faq: adminFaq = [],
 }: Brick360PublicClientProps) {
+  const faq =
+    adminFaq.length || !SHOW_DUMMY_FAQ
+      ? adminFaq
+      : dummyFaq(project?.meta?.projectName || "this project");
   const { isMobile } = useDevice();
   const [pillarMapConfig, setPillarMapConfig] =
     useState<PillarMapConfig | null>(null);
@@ -100,6 +136,32 @@ export default function Brick360PublicClient({
           detailedProject={project}
           pillarMapConfig={pillarMapConfig}
         />
+      </Flex>
+      {/* the map is a preview here - blurred, with the full report (the
+          project in brickchat's 360 view) one click away. Above the map
+          layer, so it also takes the map's clicks and scrolls. */}
+      <Flex
+        align="center"
+        justify="center"
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 2,
+          backgroundColor: "rgba(255, 255, 255, 0.25)",
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
+        }}
+      >
+        <Link href={askHref}>
+          <Button
+            type="default"
+            size="small"
+            icon={<LockOutlined></LockOutlined>}
+            style={{ boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)" }}
+          >
+            Open Full Report
+          </Button>
+        </Link>
       </Flex>
     </div>
   );
@@ -202,6 +264,8 @@ export default function Brick360PublicClient({
                   slug={slug}
                   projectData={project}
                   stickyTop={isMobile ? HEADER_HEIGHT : 0}
+                  // shown as the report's FAQ tab
+                  faq={faq}
                   onMapConfigChange={(config) => {
                     setPillarMapConfig(config);
                     // on mobile the map lives in a closed drawer - open it to
@@ -253,8 +317,8 @@ export default function Brick360PublicClient({
                   </Typography.Text>
                 </Flex>
                 <Link href={askHref}>
-                  <Button type="primary" size="small">
-                    Ask Brickfi AI
+                  <Button type="default" size="small">
+                    <span style={{fontSize: 18}}> ✺ </span><span style={{fontSize: 14, fontWeight: 500}}>Ask Brickfi AI</span>
                   </Button>
                 </Link>
               </Flex>

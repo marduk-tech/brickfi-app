@@ -48,9 +48,12 @@ const PILLAR_KEYS = PILLAR_TABS.map((t) => t.key);
 const HIGHLIGHTS_TAB_KEY = "highlights";
 const UNITS_TAB_KEY = "units";
 const TIMELINE_TAB_KEY = "timeline";
+const FAQ_TAB_KEY = "faq";
+
+export type Brick360Faq = { question: string; answer: string }[];
 
 // Display order of the tab row - tabs a project has no data for (Highlights,
-// Timeline) are simply skipped; a tab key not listed here would go last.
+// Timeline, FAQ) are simply skipped; a tab key not listed here would go last.
 const TAB_ORDER = [
   HIGHLIGHTS_TAB_KEY,
   UNITS_TAB_KEY,
@@ -59,6 +62,7 @@ const TAB_ORDER = [
   BRICK360_CATEGORY.developer,
   BRICK360_CATEGORY.areaConnectivity,
   TIMELINE_TAB_KEY,
+  FAQ_TAB_KEY,
 ];
 const tabOrderIndex = (key: string) => {
   const i = TAB_ORDER.indexOf(key);
@@ -82,6 +86,11 @@ interface Brick360InlineProps {
    * public /brick360/[slug] page). 0 inside brickchat's chat list.
    */
   stickyTop?: number;
+  /**
+   * Questions for the FAQ tab - defaults to the project's admin-added
+   * seo.faq. No questions, no tab.
+   */
+  faq?: Brick360Faq;
 }
 
 // Inline, brickchat-embedded variant of Brick360v2 (see
@@ -101,6 +110,7 @@ export function Brick360Inline({
   onClose,
   onMapConfigChange,
   stickyTop = 0,
+  faq: faqProp,
 }: Brick360InlineProps) {
   const [isClosing, setIsClosing] = useState(false);
   const handleClose = () => {
@@ -125,6 +135,9 @@ export function Brick360Inline({
   );
   const lvnzyProject = projectData || fetchedProject;
 
+  const faq = (faqProp ?? lvnzyProject?.seo?.faq ?? []).filter(
+    (q) => q?.question && q?.answer,
+  );
 
   const [selectedTabKey, setSelectedTabKey] =
     useState<string>(HIGHLIGHTS_TAB_KEY);
@@ -176,6 +189,16 @@ export function Brick360Inline({
             label: "Timeline",
             iconName: "LuCalendarRange",
             iconSet: "lu",
+          },
+        ]
+      : []),
+    ...(faq.length > 0
+      ? [
+          {
+            key: FAQ_TAB_KEY,
+            label: "FAQ",
+            iconName: "AiFillQuestionCircle",
+            iconSet: "ai",
           },
         ]
       : []),
@@ -351,6 +374,34 @@ export function Brick360Inline({
           />
         ) : tab.key === UNITS_TAB_KEY ? (
           <FloorplansTab lvnzyProject={lvnzyProject} />
+        ) : tab.key === FAQ_TAB_KEY ? (
+          // plain markup, not a collapsible, so the answers are in the
+          // server-rendered HTML (the public page's FAQPage JSON-LD matches)
+          <dl style={{ margin: 0, padding: "0 8px" }}>
+            {faq.map((q) => (
+              <div key={q.question} style={{ marginBottom: 16 }}>
+                <dt
+                  style={{
+                    fontWeight: 600,
+                    fontSize: fs.HEADING_3,
+                    color: COLORS.textColorDark,
+                    marginBottom: 4,
+                  }}
+                >
+                  {q.question}
+                </dt>
+                <dd
+                  style={{
+                    margin: 0,
+                    color: COLORS.textColorMedium,
+                    fontSize: FONT_SIZE.PARA,
+                  }}
+                >
+                  {q.answer}
+                </dd>
+              </div>
+            ))}
+          </dl>
         ) : (
           <TimelineTab lvnzyProject={lvnzyProject} />
         ),

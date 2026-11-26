@@ -77,6 +77,13 @@ const buildDescription = (p: LvnzyProject): string => {
   return text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text;
 };
 
+// an SEO override (admin > Marketing > SEO Optimize) wins over the defaults
+const descriptionOf = (p: LvnzyProject): string =>
+  p.seo?.description?.trim() || buildDescription(p);
+
+const faqOf = (p: LvnzyProject) =>
+  (p.seo?.faq || []).filter((q) => q?.question && q?.answer);
+
 const buildBreadcrumbs = (p: LvnzyProject): BreadcrumbItem[] => {
   const developer = developerOf(p);
   return [
@@ -110,7 +117,7 @@ const buildJsonLd = (p: LvnzyProject, url: string) => {
         "@id": `${url}#project`,
         name,
         url,
-        description: buildDescription(p),
+        description: descriptionOf(p),
         ...(image ? { image } : {}),
         address: {
           "@type": "PostalAddress",
@@ -142,7 +149,7 @@ const buildJsonLd = (p: LvnzyProject, url: string) => {
         "@id": url,
         url,
         name: `${name} - Brick360 Report`,
-        description: buildDescription(p),
+        description: descriptionOf(p),
         inLanguage: "en-IN",
         about: { "@id": `${url}#project` },
         publisher: {
@@ -161,6 +168,19 @@ const buildJsonLd = (p: LvnzyProject, url: string) => {
           ...(crumb.href ? { item: `${SITE_URL}${crumb.href}` } : {}),
         })),
       },
+      // an FAQPage with no questions is invalid - only when there are some
+      ...(faqOf(p).length
+        ? [
+            {
+              "@type": "FAQPage",
+              mainEntity: faqOf(p).map((q) => ({
+                "@type": "Question",
+                name: q.question,
+                acceptedAnswer: { "@type": "Answer", text: q.answer },
+              })),
+            },
+          ]
+        : []),
     ],
   };
 };
@@ -180,8 +200,10 @@ export async function generateMetadata({
 
   const name = projectName(project);
   const locality = localityOf(project);
-  const title = `${name}${locality ? `, ${locality}` : ""} | Brick360 Report - Brickfi`;
-  const description = buildDescription(project);
+  const title =
+    project.seo?.title?.trim() ||
+    `${name}${locality ? `, ${locality}` : ""} | Brick360 Report - Brickfi`;
+  const description = descriptionOf(project);
   const url = `${SITE_URL}/brick360/${project.slug || slug}`;
   const image = coverImageOf(project);
   const indexable = isIndexable(project);
@@ -241,6 +263,7 @@ export default async function Brick360PublicPage({ params }: PageProps) {
         slug={canonicalSlug}
         project={project}
         breadcrumbs={buildBreadcrumbs(project)}
+        faq={faqOf(project)}
       />
     </>
   );

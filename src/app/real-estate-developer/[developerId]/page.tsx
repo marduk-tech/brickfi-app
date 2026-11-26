@@ -43,8 +43,13 @@ const descriptionFor = (slug: string): string => {
   return DESCRIPTIONS[hash % DESCRIPTIONS.length];
 };
 
+// SEO overrides (admin > Marketing > SEO Optimize) win over the defaults
 const titleFor = (developer: any): string =>
+  developer.seo?.title?.trim() ||
   `${developer.name} | Brickfi 360 Report for Smarter Property Decisions`;
+
+const descriptionOf = (developer: any, slug: string): string =>
+  developer.seo?.description?.trim() || descriptionFor(slug);
 
 const buildJsonLd = (developer: any, slug: string) => {
   const url = `${SITE_URL}/real-estate-developer/${slug}`;
@@ -60,7 +65,7 @@ const buildJsonLd = (developer: any, slug: string) => {
         "@id": url,
         url,
         name: titleFor(developer),
-        description: descriptionFor(slug),
+        description: descriptionOf(developer, slug),
         publisher: {
           "@type": "Organization",
           name: SEO_CONTENT.companyName,
@@ -106,7 +111,7 @@ export async function generateMetadata({
   }
 
   const title = titleFor(developer);
-  const description = descriptionFor(slug);
+  const description = descriptionOf(developer, slug);
   const url = `${SITE_URL}/real-estate-developer/${slug}`;
 
   return {
