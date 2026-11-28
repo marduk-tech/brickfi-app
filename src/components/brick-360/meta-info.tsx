@@ -48,9 +48,12 @@ const getLatestCompletionDate = (lvnzyProject: LvnzyProject): string => {
 const ADVISOR_LINK =
   "https://www.brickfi.in/callback-request?srcIntent=brick360-status";
 
+const DEVELOPER_NAME_MAX_CHARS = 15;
+
 const MetaInfo = forwardRef<any, MetaInfoProps>(({ lvnzyProject }, ref) => {
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [developerModalOpen, setDeveloperModalOpen] = useState(false);
 
   const { isMobile } = useDevice();
   // must run before the early return below (rules of hooks)
@@ -59,6 +62,16 @@ const MetaInfo = forwardRef<any, MetaInfoProps>(({ lvnzyProject }, ref) => {
   if (!lvnzyProject) return null;
 
   const projectStatus = computeProjectStatus(lvnzyProject);
+
+  // developer name, clipped to DEVELOPER_NAME_MAX_CHARS - full name in a
+  // dialog on click (only when it was clipped)
+  const developerName =
+    lvnzyProject?.originalProjectId?.info?.developerId?.name || "Developer";
+  const isDeveloperNameClipped =
+    developerName.length > DEVELOPER_NAME_MAX_CHARS;
+  const developerNameText = isDeveloperNameClipped
+    ? `${developerName.slice(0, DEVELOPER_NAME_MAX_CHARS).trimEnd()}…`
+    : developerName;
 
   // the one-line summary (configurations, price range, nearest corridor) -
   // clipped with an ellipsis, full text in a dialog on click
@@ -122,7 +135,22 @@ const MetaInfo = forwardRef<any, MetaInfoProps>(({ lvnzyProject }, ref) => {
           {corridorText ? `, ${corridorText}` : ""}
         </div>
         <Flex align="center" gap={8} style={{marginTop: 0, marginLeft: isMobile ? "initial": "auto", marginRight:8}}>
-          <Flex align="center" gap={4} style={{backgroundColor: "transparent", border:`1px solid ${COLORS.textColorDark}`, padding: "2px 4px", borderRadius: 4}}>
+          <Flex
+            align="center"
+            gap={4}
+            onClick={
+              isDeveloperNameClipped
+                ? () => setDeveloperModalOpen(true)
+                : undefined
+            }
+            style={{
+              backgroundColor: "transparent",
+              border: `1px solid ${COLORS.textColorDark}`,
+              padding: "2px 4px",
+              borderRadius: 4,
+              cursor: isDeveloperNameClipped ? "pointer" : undefined,
+            }}
+          >
             <DynamicReactIcon
               iconSet="tb"
               iconName="TbBuildingBank"
@@ -134,10 +162,10 @@ const MetaInfo = forwardRef<any, MetaInfoProps>(({ lvnzyProject }, ref) => {
                 fontSize:isMobile ? FONT_SIZE.SUB_TEXT : FONT_SIZE.SUB_TEXT,
                 margin: 0,
                 color: COLORS.textColorDark,
+                whiteSpace: "nowrap",
               }}
             >
-              {lvnzyProject?.originalProjectId?.info?.developerId?.name ||
-                "Developer"}
+              {developerNameText}
             </Typography.Text>
           </Flex>
            {projectStatus && projectStatusConfig && (
@@ -207,6 +235,33 @@ const MetaInfo = forwardRef<any, MetaInfoProps>(({ lvnzyProject }, ref) => {
               </Flex>
             ))}
         </Flex>
+      </Modal>
+      <Modal
+        open={developerModalOpen}
+        onCancel={() => setDeveloperModalOpen(false)}
+        footer={null}
+        title={
+          <Flex align="center" gap={6}>
+            <DynamicReactIcon
+              iconSet="tb"
+              iconName="TbBuildingBank"
+              size={16}
+              color={COLORS.textColorDark}
+            />
+            <Typography.Text style={{ fontWeight: 600 }}>
+              Developer
+            </Typography.Text>
+          </Flex>
+        }
+      >
+        <Typography.Text
+          style={{
+            fontSize: FONT_SIZE.HEADING_4,
+            color: COLORS.textColorDark,
+          }}
+        >
+          {developerName}
+        </Typography.Text>
       </Modal>
       {projectStatus && projectStatusConfig && (
         <Modal
