@@ -9,7 +9,7 @@ import { SEO_CONTENT } from "@/libs/constants";
 const META_DESCR =
   "Comprehensive glossary of real estate terms, definitions, and terminology to help you understand property investment and home buying processes.";
 const META_TITLE = "Real Estate Glossary | Brickfi";
-const META_URL = "https://brickfi.in/glossary";
+const META_URL = "https://www.brickfi.in/glossary";
 
 
 export const metadata: Metadata = {

@@ -3,16 +3,15 @@
 import LandingFooter from "@/custom-pages/landing/footer";
 import LandingHeader from "@/custom-pages/landing/header";
 import { useDevice } from "@/hooks/use-device";
-import { CustomError } from "@/libs/error-handler";
-import { getAllDevelopersQuery } from "@/queries/real-estate-developer";
 import { COLORS, FONT_SIZE, MAX_WIDTH } from "@/theme/style-constants";
 import { ArrowRightOutlined } from "@ant-design/icons";
-import { useQuery } from "@tanstack/react-query";
-import { Button, Card, Col, Flex, Row, Spin, Typography } from "antd";
+import { Button, Card, Col, Flex, Row, Typography } from "antd";
 import Link from "next/link";
-import React, { useEffect, useState } from "react";
+import React from "react";
 
-interface Developer {
+// Only what the list shows - page.tsx trims the API's full developer
+// records down to this before they're sent to the browser.
+export interface Developer {
   _id: string;
   name: string;
   slug?: string;
@@ -77,16 +76,9 @@ const truncateText = (text: string, maxLength: number) => {
 };
 
 const DeveloperCard: React.FC<{ developer: Developer }> = ({ developer }) => {
-  const handleCardClick = () => {
-    if (developer.slug) {
-      window.open(`/real-estate-developer/${developer.slug}`, "_blank");
-    }
-  };
-
-  return (
+  const card = (
     <Card
       hoverable={!!developer.slug}
-      onClick={handleCardClick}
       style={{
         height: "100%",
         borderRadius: 12,
@@ -129,9 +121,10 @@ const DeveloperCard: React.FC<{ developer: Developer }> = ({ developer }) => {
 
         {developer.slug && (
           <Flex justify="flex-end" style={{ marginTop: 16 }}>
-            <Button
-              type="text"
-              icon={<ArrowRightOutlined />}
+            {/* a styled span, not a <button> - it sits inside the card's
+                link, and a button inside a link is invalid HTML */}
+            <span
+              aria-hidden
               style={{
                 color: COLORS.primaryColor,
                 border: `1px solid ${COLORS.primaryColor}`,
@@ -141,31 +134,38 @@ const DeveloperCard: React.FC<{ developer: Developer }> = ({ developer }) => {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
+                boxSizing: "border-box",
               }}
-            />
+            >
+              <ArrowRightOutlined />
+            </span>
           </Flex>
         )}
       </Flex>
     </Card>
   );
+
+  // a real link (not an onClick) so crawlers can follow it - this list is
+  // the only page that links to every developer page
+  return developer.slug ? (
+    <Link
+      href={`/real-estate-developer/${developer.slug}`}
+      target="_blank"
+      style={{ display: "block", height: "100%", color: "inherit" }}
+    >
+      {card}
+    </Link>
+  ) : (
+    card
+  );
 };
 
-export default function DevelopersClient() {
-  const {
-    data: developers,
-    isLoading,
-    isError,
-  } = useQuery<Developer[]>({ ...getAllDevelopersQuery(), retry: 3 });
-
+export default function DevelopersClient({
+  developers,
+}: {
+  developers: Developer[];
+}) {
   const { isMobile } = useDevice();
-
-  const [flickerWait, setFlickerWait] = useState(true);
-
-  useEffect(() => {
-    setTimeout(() => {
-      setFlickerWait(false);
-    }, 1000);
-  });
 
   // Filter to only developers with slug and oneLiner, then group by letter
   const groupedItems = React.useMemo(() => {
@@ -192,29 +192,10 @@ export default function DevelopersClient() {
     }
   };
 
-  if (isLoading || flickerWait) {
-    return (
-      <Flex
-        align="center"
-        justify="center"
-        style={{
-          minHeight: "100vh",
-          width: "100%",
-        }}
-      >
-        <Spin size="large" />
-      </Flex>
-    );
-  }
-
-  if (isError || !developers) {
-    throw new CustomError({
-      status: 500,
-      title: "Something went wrong",
-      description: "Unable to load developers listing. Please try again later.",
-    });
-  }
-
+  // The list comes from the server (page.tsx), so it renders straight into
+  // the HTML - no loading state, and no artificial delay (an old 1 s
+  // "flicker wait" left only a spinner in the server HTML, so crawlers saw
+  // no developers and no links).
   return (
     <>
       <LandingHeader
@@ -252,7 +233,7 @@ export default function DevelopersClient() {
               color: COLORS.textColorDark,
             }}
           >
-            Real Estate Developers Listed on BrickFi
+            Real Estate Developers Listed on Brickfi
           </Typography.Title>
 
           <Typography.Text
@@ -260,7 +241,6 @@ export default function DevelopersClient() {
               fontSize: FONT_SIZE.HEADING_4,
               color: COLORS.textColorMedium,
               display: "block",
-              marginBottom: 16,
               lineHeight: 1.6,
             }}
           >
@@ -276,7 +256,7 @@ export default function DevelopersClient() {
               marginBottom: 24,
             }}
           >
-            Want a detailed property analysis? Get a free Brick360 report.
+            Want a detailed builder analysis? Assess with Brickfi AI.
           </Typography.Text>
 
           <Link href="/">
@@ -287,7 +267,7 @@ export default function DevelopersClient() {
                 marginBottom: 32,
               }}
             >
-              Request a Brick360 Report
+              <span style={{fontSize: '125%'}}>✺</span> Explore Brickfi AI
             </Button>
           </Link>
 

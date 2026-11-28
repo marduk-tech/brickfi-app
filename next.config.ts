@@ -43,6 +43,15 @@ const nextConfig: NextConfig = {
         })),
       );
   },
+  // the app screens (/app/*) are signed-in product views, not pages for
+  // search results - kept out of the index (their layout is a client
+  // component, so it can't export robots metadata)
+  async headers() {
+    return ["/app", "/app/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
+    }));
+  },
   // static legal pages in public/docs, served without the .html suffix - for
   // `next dev`; on Netlify the same rewrites are in netlify.toml
   async rewrites() {

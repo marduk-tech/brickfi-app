@@ -59,7 +59,6 @@ import styles from "./brick-chat-results.module.css";
 import { BrickMapChat } from "./brick-map-chat";
 import { Brick360Inline } from "./brick360/brick360-inline";
 import { PillarMapConfig } from "./brick360/tabs";
-import { useBrick360FontSize } from "./brick360/use-font-size";
 import BookmarkThreadButton from "./bookmark-thread-button";
 import BrickchatFeedback from "./brickchat-feedback";
 import CollapsibleAnswer from "./collapsible-answer";
@@ -417,7 +416,6 @@ export function BrickChatCore({
   initialQuestion,
   projectRef,
 }: BrickChatCoreProps) {
-  const fs = useBrick360FontSize();
   // antd's static message.* renders nothing under React 19 (the v5 patch
   // isn't loaded), so toasts go through this hook's contextHolder instead
   const [messageApi, messageContextHolder] = message.useMessage();
@@ -1874,7 +1872,9 @@ export function BrickChatCore({
                   placeholder={
                     isArchivedThread
                       ? "Start a new chat to ask more"
-                      : "Enter what you are looking for"
+                      : selectedProject && selectedLvnzyProject
+                        ? "Ask anything about this project or compare it with others."
+                        : "Enter what you are looking for"
                   }
                   autoSize={{ minRows: 1, maxRows: 2 }}
                   disabled={
@@ -2495,16 +2495,6 @@ export function BrickChatCore({
                     if (config && isMobile) setShowMobileMap(true);
                   }}
                 />
-                <Typography.Text
-                  style={{
-                    fontWeight: 500,
-                    fontSize: fs.HEADING_3,
-                    marginLeft: 12,
-                  }}
-                >
-                  Ask any specific question about the project or compare it with
-                  other projects.
-                </Typography.Text>
               </Flex>
             ) : null}
 

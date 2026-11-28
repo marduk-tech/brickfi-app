@@ -34,7 +34,12 @@ export const ProjectHeader = forwardRef<any, ProjectHeaderProps>(
             >
               {lvnzyProject?.originalProjectId?.info?.developerId?.name || "Developer"}
             </Typography.Text> */}
-            <Typography.Text
+            {/* the page's <h1> (the public /brick360/[slug] report has no
+                other) - styled exactly like the plain text it replaced:
+                antd's Title defaults (margin, weight, line height, size)
+                are all overridden here */}
+            <Typography.Title
+              level={1}
               style={{
                 margin: "0",
                 lineHeight: "100%",
@@ -43,7 +48,7 @@ export const ProjectHeader = forwardRef<any, ProjectHeaderProps>(
               }}
             >
               {lvnzyProject?.meta.projectName}
-            </Typography.Text>
+            </Typography.Title>
           </Flex>
         </Flex>
 

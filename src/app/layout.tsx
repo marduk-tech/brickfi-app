@@ -45,9 +45,9 @@ export const metadata: Metadata = {
     icon: "/favicon.ico",
   },
   manifest: "/manifest.json",
-  alternates: {
-    canonical: "https://www.brickfi.in/",
-  },
+  // no canonical here: a layout's canonical is inherited by every page that
+  // doesn't set its own, which made /aboutus, /app/* etc. all claim to be a
+  // duplicate of the home page. Each indexable page sets its own.
   openGraph: {
     type: "website",
     locale: "en_IN",
