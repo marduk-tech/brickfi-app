@@ -174,6 +174,8 @@ const SectionLeft: React.FC<{ sectionData: SectionProps; isMobile: boolean }> = 
         >
           {sectionData.mainImgUrl ? (
             <img
+              loading="lazy"
+              decoding="async"
               src={sectionData.mainImgUrl}
               alt={sectionData.mainImgAltText || ""}
               style={{
@@ -185,6 +187,7 @@ const SectionLeft: React.FC<{ sectionData: SectionProps; isMobile: boolean }> = 
             />
           ) : sectionData.mediaUrl ? (
             <video
+              preload="none"
               autoPlay
               muted
               loop
@@ -243,6 +246,8 @@ const SectionRight: React.FC<{ sectionData: SectionProps; isMobile: boolean }> =
         >
           {sectionData.mainImgUrl ? (
             <img
+              loading="lazy"
+              decoding="async"
               src={sectionData.mainImgUrl}
               alt={sectionData.mainImgAltText || ""}
               style={{
@@ -252,6 +257,7 @@ const SectionRight: React.FC<{ sectionData: SectionProps; isMobile: boolean }> =
             />
           ) : sectionData.mediaUrl ? (
             <video
+              preload="none"
               autoPlay
               muted
               loop
@@ -431,6 +437,8 @@ const SectionCenter: React.FC<{ sectionData: SectionProps; isMobile: boolean }> 
       >
         {sectionData.mainImgUrl ? (
           <img
+            loading="lazy"
+            decoding="async"
             alt={sectionData.mainImgAltText || ""}
             src={sectionData.mainImgUrl}
             style={{
@@ -444,6 +452,7 @@ const SectionCenter: React.FC<{ sectionData: SectionProps; isMobile: boolean }> 
           />
         ) : sectionData.mediaUrl ? (
           <video
+            preload="none"
             autoPlay
             muted
             loop
