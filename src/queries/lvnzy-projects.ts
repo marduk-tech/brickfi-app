@@ -36,10 +36,23 @@ export const getLvnzyProjectById = async (
   return data;
 };
 
+// How long a server-side report fetch is served from Next's data cache before
+// it's fetched again - the same 1h as the backend's own report cache
+// (PROJECT_REPORT_CACHE_TTL_MS), so a report is at most ~1h behind an edit.
+const REPORT_REVALIDATE_SECONDS = 60 * 60;
+
+// Data-cache tag of one report - revalidateTag(brick360ReportTag(slug))
+// refetches it on the next request.
+export const brick360ReportTag = (slug: string) =>
+  `brick360-report:${slug.toLowerCase()}`;
+
 // Get project by slug (for public pages). runOnServer: called from a server
 // component (e.g. /brick360/[slug]) - server requests carry no Origin header,
 // which the backend requires for the public key in production, so they use
 // the sitemap key instead (same as getLvnzyProjectById / getDeveloper).
+// Server fetches are cached (the report is 0.5-3 MB, and every page view,
+// crawlers included, used to download it from the backend again); browser
+// fetches stay uncached.
 export const getLvnzyProjectBySlug = async (
   slug: string,
   throwError = true,
@@ -48,7 +61,14 @@ export const getLvnzyProjectBySlug = async (
   const res = await fetch(
     `${baseApiUrl}lvnzy-projects/slug/${slug.toLowerCase()}`,
     {
-      cache: "no-store",
+      ...(runOnServer
+        ? {
+            next: {
+              revalidate: REPORT_REVALIDATE_SECONDS,
+              tags: [brick360ReportTag(slug)],
+            },
+          }
+        : { cache: "no-store" as const }),
       headers: {
         "Content-Type": "application/json",
         "x-api-key": (runOnServer ? sitemapApiKey || apiKey : apiKey) || "",
