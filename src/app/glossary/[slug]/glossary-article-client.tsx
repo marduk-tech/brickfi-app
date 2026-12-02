@@ -78,6 +78,7 @@ export default function GlossaryArticleClient({
           <img
             src={article.feature_image}
             alt={article.title}
+            fetchPriority="high"
             style={{
               width: "100%",
               maxHeight: 400,

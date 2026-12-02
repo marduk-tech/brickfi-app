@@ -68,7 +68,7 @@ export const getGlossaryArticleBySlug = async (
   throwError = true,
 ): Promise<GlossaryArticle> => {
   const res = await fetch(`${baseApiUrl}marketing/ghost-pages/${slug}`, {
-    cache: "no-store",
+    next: { revalidate: 3600 },
     headers: {
       "x-api-key": sitemapApiKey || apiKey || "",
     },
