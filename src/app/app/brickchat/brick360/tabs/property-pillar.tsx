@@ -174,6 +174,8 @@ const TaggedImageCard = ({
         <img
           src={urls[0]}
           alt={caption}
+          loading="lazy"
+          decoding="async"
           style={{
             position: "absolute",
             inset: 0,

@@ -375,6 +375,8 @@ export const FloorplansTab = ({ lvnzyProject }: FloorplansTabProps) => {
                                 key={`fp-${i}`}
                                 src={fp}
                                 alt={`Floorplan ${i + 1}`}
+                                loading="lazy"
+                                decoding="async"
                                 preview={{
                                   mask: null,
                                 }}
