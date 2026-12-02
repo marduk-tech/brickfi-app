@@ -185,6 +185,59 @@ const buildJsonLd = (p: LvnzyProject, url: string) => {
   };
 };
 
+// Driver fields only the map draws (road/metro geometry, polygons, place
+// details) - the map fetches the full report in the browser instead.
+const MAP_ONLY_DRIVER_FIELDS = ["details", "location", "features", "mapsData"];
+
+const withoutMapOnlyFields = (drivers: any[] = []) =>
+  drivers.map((d: any) => {
+    if (!d?.driverId || typeof d.driverId !== "object") return d;
+    const driverId = { ...d.driverId };
+    for (const field of MAP_ONLY_DRIVER_FIELDS) delete driverId[field];
+    return { ...d, driverId };
+  });
+
+// The report as the page's client component gets it: everything it serializes
+// into the HTML, so fields nothing in the public report reads are left out
+// (the full report is 1.5 MB+ and was the bulk of the page).
+const toPublicProject = (p: LvnzyProject): LvnzyProject => {
+  const { audits: _audits, ...rest } = p as LvnzyProject & { audits?: unknown };
+  const original = p.originalProjectId;
+  const info = original?.info;
+  const developerProjectsLoaded = Array.isArray(
+    info?.developerId?.developerProjects,
+  );
+  return {
+    ...rest,
+    originalProjectId: original && {
+      ...original,
+      thirdPartyInfo: undefined,
+      info: info && { ...info, localities: undefined },
+    },
+    investment: p.investment && {
+      ...p.investment,
+      rentalDetails: undefined,
+      landDetails: undefined,
+    },
+    developer: p.developer && {
+      ...p.developer,
+      allProjects: undefined,
+      // the developer pillar only falls back to these when the developer's
+      // own project list isn't populated
+      ...(developerProjectsLoaded ? { reraOtherProjects: undefined } : {}),
+    },
+    connectivity: p.connectivity && {
+      ...p.connectivity,
+      adjacentRoads: undefined,
+      drivers: withoutMapOnlyFields(p.connectivity.drivers),
+    },
+    neighborhood: p.neighborhood && {
+      ...p.neighborhood,
+      drivers: withoutMapOnlyFields(p.neighborhood.drivers),
+    },
+  };
+};
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
@@ -261,7 +314,7 @@ export default async function Brick360PublicPage({ params }: PageProps) {
       />
       <Brick360PublicClient
         slug={canonicalSlug}
-        project={project}
+        project={toPublicProject(project)}
         breadcrumbs={buildBreadcrumbs(project)}
         faq={faqOf(project)}
       />

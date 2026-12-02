@@ -149,8 +149,15 @@ export default async function RealEstateDeveloperPage({ params }: PageProps) {
   const [headersList, developer] = await Promise.all([
     headers(),
     getDeveloper(slug),
-    queryClient.prefetchQuery(getRealEstateDeveloperBySlugQuery(slug)),
   ]);
+  // Reuse the fetch above for hydration instead of a second backend call. A
+  // missing developer is left uncached so the client query surfaces the error.
+  if (developer?.name) {
+    queryClient.setQueryData(
+      getRealEstateDeveloperBySlugQuery(slug).queryKey,
+      developer,
+    );
+  }
   const ua = headersList.get("user-agent") ?? "";
   const isMobileSSR = /Mobi|Android|iPhone|iPad|iPod/i.test(ua);
 

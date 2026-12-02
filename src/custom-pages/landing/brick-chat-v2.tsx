@@ -703,6 +703,8 @@ export default function BrickChatv2({
           </Typography.Text>
         </Flex>
         <img
+          loading="lazy"
+          decoding="async"
           alt=""
           src={data.imageUrl}
           style={{
@@ -850,6 +852,8 @@ export default function BrickChatv2({
           heading: (
             <Flex align="flex-start" gap={isMobile ? 0 : 32} vertical>
               <img
+                loading="lazy"
+                decoding="async"
                 width={isMobile ? 200 : 225}
                 style={{
                   margin: 16,
@@ -908,6 +912,8 @@ export default function BrickChatv2({
           {/* <Typography.Text>Have a Real Estate Query ? Just Brickfi it!</Typography.Text> */}
           {isMobile ? (
             <img
+              loading="lazy"
+              decoding="async"
               width="90%"
               style={{ marginTop: 16, marginBottom: "64px" }}
               src="/images/landing/brick-chat/landing-demo-mob.png"
@@ -923,7 +929,7 @@ export default function BrickChatv2({
               muted
               loop
               playsInline
-              preload="auto"
+              preload="none"
               aria-label="Brickfi AI demo"
             />
           )}
@@ -958,6 +964,8 @@ export default function BrickChatv2({
               <div style={{ display: "flex", width: "max-content" }}>
                 {[0, 1].map((i) => (
                   <img
+                    loading="lazy"
+                    decoding="async"
                     key={i}
                     aria-hidden={i === 1}
                     style={{
@@ -973,6 +981,8 @@ export default function BrickChatv2({
             </div>
           ) : (
             <img
+              loading="lazy"
+              decoding="async"
               width="70%"
               style={{ margin: "auto", marginBottom: 100 }}
               src="/images/landing/brick-chat/brickchat-stats-2.png"
@@ -1081,6 +1091,8 @@ export default function BrickChatv2({
           >
             <Flex>
               <img
+                loading="lazy"
+                decoding="async"
                 src="/images/landing/brick-chat/brick360-emblem.png"
                 height={90}
                 width="auto"
@@ -1182,7 +1194,7 @@ export default function BrickChatv2({
                 <div
                   className={`${styles.featureCell} ${styles.featureImageCell}`}
                 >
-                  <img src={mainImgUrl} alt={title} />
+                  <img loading="lazy" decoding="async" src={mainImgUrl} alt={title} />
                 </div>
                 <div className={styles.featureCell}>
                   <Typography.Text
@@ -1216,6 +1228,8 @@ export default function BrickChatv2({
 
       <Flex align="center" justify="center">
         <img
+          loading="lazy"
+          decoding="async"
           src="/images/landing/brickassistv2/divider.png"
           width={isMobile ? "60%" : 400}
           height="auto"

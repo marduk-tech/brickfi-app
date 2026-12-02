@@ -1,7 +1,6 @@
 "use client";
 
 import { Brick360Inline } from "@/app/app/brickchat/brick360/brick360-inline";
-import type { PillarMapConfig } from "@/app/app/brickchat/brick360/tabs";
 import { BrickMapChat } from "@/app/app/brickchat/brick-map-chat";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 import LandingFooter from "@/custom-pages/landing/footer";
@@ -9,7 +8,7 @@ import LandingHeader from "@/custom-pages/landing/header";
 import { useDevice } from "@/hooks/use-device";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import { LvnzyProject } from "@/types/LvnzyProject";
-import { Button, Drawer, Flex, Spin, Typography } from "antd";
+import { Button, Drawer, Flex, Typography } from "antd";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "./brick360-public.module.css";
@@ -65,9 +64,10 @@ const dummyFaq = (name: string) => [
 // Public, server-rendered Brick360 report (/brick360/[slug]): the same
 // Brick360Inline view brickchat shows, without the chat - every section is
 // in the page HTML. On desktop the report scrolls in its own panel beside the
-// map (same height, map loaded in the browser only); on mobile the page
-// scrolls and the map opens in a drawer - both driven by the pillars'
-// "See on Map" exactly as in brickchat. Questions about the project hand off
+// map panel (same height); on mobile the page scrolls and the map panel opens
+// in a drawer. The panel is a teaser linking to the full report - an empty,
+// blurred base map, none of the project's map data. Questions about the
+// project hand off
 // to brickchat at /app/<slug>.
 export default function Brick360PublicClient({
   slug,
@@ -80,8 +80,6 @@ export default function Brick360PublicClient({
       ? adminFaq
       : dummyFaq(project?.meta?.projectName || "this project");
   const { isMobile } = useDevice();
-  const [pillarMapConfig, setPillarMapConfig] =
-    useState<PillarMapConfig | null>(null);
   const [showMobileMap, setShowMobileMap] = useState(false);
 
   // On mobile the "Ask" box sticks to the bottom of the screen - the floating
@@ -101,17 +99,14 @@ export default function Brick360PublicClient({
   const projectName = project?.meta?.projectName || "this project";
   const askHref = `/app/${encodeURIComponent(slug)}`;
 
-  // The map's script loads in the browser only, after the page - until it
-  // has drawn, its (fixed-size) space shows a "Loading Maps" indicator. The
-  // indicator sits underneath the map layer, so the map simply covers it
-  // once it paints: nothing on the page moves.
+  // The map is only a teaser here - the real one (drivers, surroundings)
+  // lives in the full report, brickchat's 360 view. So this is an empty base
+  // map (no markers or layers, so no full-project fetch) blurred under an
+  // "Open Full Report" button. The map-coloured panel underneath fills the
+  // space until the map's script has drawn - nothing on the page moves.
   const map = (
     <div style={{ position: "relative", flex: 1, height: "100%" }}>
-      <Flex
-        vertical
-        align="center"
-        justify="center"
-        gap={8}
+      <div
         aria-hidden
         style={{
           position: "absolute",
@@ -119,27 +114,15 @@ export default function Brick360PublicClient({
           zIndex: 0,
           backgroundColor: "#f4f3f0",
         }}
+      />
+      <Flex
+        vertical
+        aria-hidden
+        style={{ position: "absolute", inset: 0, zIndex: 1 }}
       >
-        <Spin size="large" />
-        <Typography.Text
-          style={{
-            fontSize: FONT_SIZE.HEADING_4,
-            color: COLORS.textColorMedium,
-          }}
-        >
-          Loading Maps
-        </Typography.Text>
+        <BrickMapChat projects={[]} hideAllFilters />
       </Flex>
-      <Flex vertical style={{ position: "absolute", inset: 0, zIndex: 1 }}>
-        <BrickMapChat
-          projects={[]}
-          detailedProject={project}
-          pillarMapConfig={pillarMapConfig}
-        />
-      </Flex>
-      {/* the map is a preview here - blurred, with the full report (the
-          project in brickchat's 360 view) one click away. Above the map
-          layer, so it also takes the map's clicks and scrolls. */}
+      {/* above the map layer, so it also takes the map's clicks and scrolls */}
       <Flex
         align="center"
         justify="center"
@@ -159,7 +142,7 @@ export default function Brick360PublicClient({
             icon={<LockOutlined></LockOutlined>}
             style={{ boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)" }}
           >
-            Open Full Report
+            Open Map Details
           </Button>
         </Link>
       </Flex>
@@ -267,9 +250,8 @@ export default function Brick360PublicClient({
                   // shown as the report's FAQ tab
                   faq={faq}
                   onMapConfigChange={(config) => {
-                    setPillarMapConfig(config);
-                    // on mobile the map lives in a closed drawer - open it to
-                    // actually show what "See on Map" picked
+                    // no map on this page - on mobile, "See on Map" opens the
+                    // drawer with the "Open Full Report" teaser instead
                     if (config && isMobile) setShowMobileMap(true);
                   }}
                 />

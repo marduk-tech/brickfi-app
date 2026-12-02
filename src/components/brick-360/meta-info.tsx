@@ -287,8 +287,9 @@ const MetaInfo = forwardRef<any, MetaInfoProps>(({ lvnzyProject }, ref) => {
           <Typography.Text
             style={{
               fontSize: FONT_SIZE.PARA,
-              color: "white",
-              lineHeight: "100%",
+              color: COLORS.textColorDark,
+              lineHeight: "130%",
+              display: "block"
             }}
           >
             {projectStatusConfig.description}
