@@ -259,15 +259,15 @@ export default function GlossaryClient() {
             textAlign: "center",
           }}
         >
-          <Typography.Title
-            level={2}
+          <h1
             style={{
               marginBottom: 16,
               color: COLORS.textColorDark,
+              fontSize: FONT_SIZE.HEADING_1
             }}
           >
             Real Estate Terms: A Comprehensive Glossary by BrickFi
-          </Typography.Title>
+          </h1>
 
           <Typography.Text
             style={{

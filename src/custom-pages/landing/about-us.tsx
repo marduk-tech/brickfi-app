@@ -86,7 +86,7 @@ export default function AboutUs({ initialIsMobile = false }: { initialIsMobile?:
       <SectionLeft
         isMobile={isMobile}
         sectionData={{
-          heading: "Home Ownership for the New India",
+          heading: <h1 style={{fontSize: FONT_SIZE.HEADING_1*1.2, lineHeight: "120%"}}>Home Ownership for the New India</h1>,
           mainImgAltText: "About Brickfi",
           subHeading: aboutusText as any,
           primaryImageSize: "60%",
