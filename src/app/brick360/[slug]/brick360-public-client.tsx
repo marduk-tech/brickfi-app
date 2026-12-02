@@ -7,11 +7,12 @@ import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 import LandingFooter from "@/custom-pages/landing/footer";
 import LandingHeader from "@/custom-pages/landing/header";
 import { useDevice } from "@/hooks/use-device";
+import { getLvnzyProjectBySlug } from "@/queries/lvnzy-projects";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import { LvnzyProject } from "@/types/LvnzyProject";
 import { Button, Drawer, Flex, Spin, Typography } from "antd";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./brick360-public.module.css";
 import { LockOutlined } from "@ant-design/icons";
 
@@ -101,6 +102,46 @@ export default function Brick360PublicClient({
   const projectName = project?.meta?.projectName || "this project";
   const askHref = `/app/${encodeURIComponent(slug)}`;
 
+  // `project` comes without the drivers' map geometry (see toPublicProject in
+  // page.tsx) to keep the page light - the map gets the full report, fetched
+  // in the browser once the map is on screen.
+  const mapShown = !isMobile || showMobileMap;
+  const [mapProject, setMapProject] = useState<LvnzyProject | null>(null);
+  useEffect(() => {
+    if (!mapShown || mapProject) return;
+    let cancelled = false;
+    getLvnzyProjectBySlug(slug, false)
+      .then((full) => {
+        if (!cancelled && full) setMapProject(full);
+      })
+      // the map stays on its loading indicator - the report itself is unaffected
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mapShown, mapProject, slug]);
+
+  // the pillars build their map config from `project` - swap in the full
+  // drivers so the map has their geometry
+  const mapPillarConfig = useMemo(() => {
+    if (!pillarMapConfig || !mapProject) return pillarMapConfig;
+    const fullDrivers = new Map(
+      [
+        ...(mapProject.connectivity?.drivers || []),
+        ...(mapProject.neighborhood?.drivers || []),
+      ]
+        .filter((d: any) => d?.driverId?._id)
+        .map((d: any) => [d.driverId._id, d.driverId]),
+    );
+    return {
+      ...pillarMapConfig,
+      drivers: pillarMapConfig.drivers.map((d: any) => ({
+        ...fullDrivers.get(d?._id),
+        ...d,
+      })),
+    };
+  }, [pillarMapConfig, mapProject]);
+
   // The map's script loads in the browser only, after the page - until it
   // has drawn, its (fixed-size) space shows a "Loading Maps" indicator. The
   // indicator sits underneath the map layer, so the map simply covers it
@@ -131,11 +172,13 @@ export default function Brick360PublicClient({
         </Typography.Text>
       </Flex>
       <Flex vertical style={{ position: "absolute", inset: 0, zIndex: 1 }}>
-        <BrickMapChat
-          projects={[]}
-          detailedProject={project}
-          pillarMapConfig={pillarMapConfig}
-        />
+        {mapProject ? (
+          <BrickMapChat
+            projects={[]}
+            detailedProject={mapProject}
+            pillarMapConfig={mapPillarConfig}
+          />
+        ) : null}
       </Flex>
       {/* the map is a preview here - blurred, with the full report (the
           project in brickchat's 360 view) one click away. Above the map

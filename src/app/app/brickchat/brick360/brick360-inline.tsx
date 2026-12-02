@@ -487,6 +487,9 @@ export function Brick360Inline({
                 key={m._id || m.image.url || i}
                 src={m.image.url}
                 alt={m.image.tags?.[0] || "project media"}
+                loading={i === 0 ? "eager" : "lazy"}
+                fetchPriority={i === 0 ? "high" : "auto"}
+                decoding="async"
                 style={{
                   height: "100%",
                   width: "auto",
