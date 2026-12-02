@@ -27,7 +27,12 @@ const ReportCTABar: React.FC<ReportCTABarProps> = ({ msg, title, isMobile }) => 
         safeWindow.location.assign(LandingConstants.genReportFormLink);
       }}
     >
-      <img src="/images/real-estate-dev/report-cta-icon.png" height={120}></img>
+      <img
+        src="/images/real-estate-dev/report-cta-icon.png"
+        height={120}
+        loading="lazy"
+        decoding="async"
+      ></img>
       <Flex vertical>
         <Flex align="center" gap={4}>
           

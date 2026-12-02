@@ -189,7 +189,7 @@ export default function RealEstateDeveloperClient({
                   ? subType.toLowerCase()
                   : "apartment"
                 : "commercial"
-            }-r.png)`,
+            }-r.webp)`,
             backgroundPosition: "center",
             backgroundSize: "cover",
             backgroundRepeat: "no-repeat",
@@ -407,6 +407,8 @@ export default function RealEstateDeveloperClient({
           </Flex>
           <img
             src="/images/landing/brick-chat/brickchat-vs-broker.png"
+            loading="lazy"
+            decoding="async"
             style={{
               height: "auto",
               width: isMobile ? "95%" : 400,
