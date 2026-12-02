@@ -132,7 +132,7 @@ const EventBlock = ({
   let detail = "";
   switch (event.type) {
     case "registered":
-      title = capitalize(event.phase.name);
+      title = `${capitalize(event.phase.name)} registered`;
       detail = `RERA ${event.phase.reraNumber.toUpperCase()} · Target completion ${fmt(event.toDate)}`;
       break;
     case "extension":
@@ -155,12 +155,17 @@ const EventBlock = ({
       break;
   }
 
+  const isRegistration = event.type === "registered";
+
   return (
     <Flex
       vertical
       gap={2}
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: isRegistration ? COLORS.bgColorBlue : "#fff",
+        borderLeft: isRegistration
+          ? `3px solid ${COLORS.primaryColor}`
+          : undefined,
         borderRadius: 8,
         padding: "10px 12px",
         marginTop: -4,
@@ -186,8 +191,21 @@ const EventBlock = ({
             letterSpacing: 0.4,
           }}
         >
-          {style.label}
+          {isRegistration ? "Phase registered" : style.label}
         </Typography.Text>
+        {isRegistration && showPhase && event.phase.isCurrent ? (
+          <Typography.Text
+            style={{
+              fontSize: fs.SUB_TEXT,
+              color: "#fff",
+              backgroundColor: COLORS.primaryColor,
+              padding: "0 6px",
+              borderRadius: 4,
+            }}
+          >
+            This project
+          </Typography.Text>
+        ) : null}
         {event.type === "completion" && event.delayMonths ? (
           <Typography.Text
             style={{
@@ -309,6 +327,25 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
 
   const showPhase = phases.length > 1 && phaseKey === "all";
 
+  const regYear = useMemo(() => {
+    const map: Record<string, number> = {};
+    events.forEach((e) => {
+      if (e.type === "registered" && e.date) map[e.phase.key] = e.date.year();
+    });
+    return map;
+  }, [events]);
+
+  // current phase first, the rest by registration year
+  const sortedPhases = useMemo(
+    () =>
+      [...phases].sort(
+        (a, b) =>
+          Number(b.isCurrent) - Number(a.isCurrent) ||
+          (regYear[a.key] ?? Infinity) - (regYear[b.key] ?? Infinity),
+      ),
+    [phases, regYear],
+  );
+
   const items = useMemo(() => {
     const result: any[] = [];
     let lastYear: string | null = null;
@@ -428,10 +465,10 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
             active={phaseKey === "all"}
             onClick={() => setPhaseKey("all")}
           />
-          {phases.map((p) => (
+          {sortedPhases.map((p) => (
             <PhaseChip
               key={p.key}
-              label={capitalize(p.name)}
+              label={`${capitalize(p.name)}${regYear[p.key] ? ` · ${regYear[p.key]}` : ""}`}
               active={phaseKey === p.key}
               onClick={() => setPhaseKey(p.key)}
             />
