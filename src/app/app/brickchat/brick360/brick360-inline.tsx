@@ -2,7 +2,7 @@
 
 import { useBrick360FontSize } from "./use-font-size";
 import { Button, Flex, Modal, Typography } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetchLvnzyProjectBySlug } from "@/hooks/use-lvnzy-project";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 
@@ -21,6 +21,7 @@ import GradientBar from "@/components/common/grading-bar";
 import { MediaTab } from "@/components/brick-360/media-tab";
 import { ProjectHeader } from "@/components/brick-360/project-header";
 import styles from "./brick360-inline.module.css";
+import { buildTimelineEvents } from "./tabs/timeline-events";
 import { useDevice } from "@/hooks/use-device";
 
 // close button fades the container out before actually unmounting it -
@@ -143,6 +144,11 @@ export function Brick360Inline({
     useState<string>(HIGHLIGHTS_TAB_KEY);
   const tabKeyInitialized = useRef(false);
 
+  const hasTimeline = useMemo(
+    () => buildTimelineEvents(lvnzyProject).events.length > 0,
+    [lvnzyProject],
+  );
+
   const hasHighlights = !!(
     lvnzyProject?.score?.summary &&
     (lvnzyProject.score.summary.pros || lvnzyProject.score.summary.cons)
@@ -182,7 +188,7 @@ export function Brick360Inline({
       iconName: "RiLayout2Fill",
       iconSet: "ri",
     },
-    ...((lvnzyProject?.meta?.projectTimelines?.length ?? 0) > 0
+    ...(hasTimeline
       ? [
           {
             key: TIMELINE_TAB_KEY,

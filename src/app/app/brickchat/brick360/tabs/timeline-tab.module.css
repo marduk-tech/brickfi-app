@@ -1,0 +1,12 @@
+/* antd paints a white box behind custom dots, which shows on the beige bg */
+.timeline :global(.ant-timeline-item-head) {
+  background: transparent;
+}
+
+.timeline :global(.ant-timeline-item-tail) {
+  border-inline-start-color: #e6e2da;
+}
+
+.timeline :global(.ant-timeline-item-last) {
+  padding-bottom: 0;
+}

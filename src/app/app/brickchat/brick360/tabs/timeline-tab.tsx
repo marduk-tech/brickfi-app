@@ -1,249 +1,445 @@
 "use client";
 
-// Timeline tab of brick360-inline.tsx - copied from
-// components/brick-360/timeline-tab-v2.tsx (still used as-is by the
-// standalone brick360-v2 page).
+// Timeline tab - RERA phases, extensions and complaints in date order
 import { useBrick360FontSize } from "../use-font-size";
-import React, { useEffect, useState } from "react";
-import { Flex, Tag, Timeline, Typography } from "antd";
-import dayjs from "dayjs";
+import React, { useMemo, useState } from "react";
+import { Flex, Timeline, Typography } from "antd";
 import moment from "moment";
-import { COLORS, FONT_SIZE } from "@/theme/style-constants";
+import { COLORS } from "@/theme/style-constants";
 import { capitalize } from "@/libs/lvnzy-helper";
-
-interface PhaseItem {
-  phase: string;
-  name: string;
-  startDate: string; // in DD-MM-YYYY
-  completionDate: string; // in DD-MM-YYYY
-}
-
-interface EventItem {
-  date: string; // YYYY-MM-DD
-  title: string;
-  description?: string;
-}
-
-interface PhaseTimeline {
-  name: string;
-  timeline: EventItem[];
-}
+import styles from "./timeline-tab.module.css";
+import {
+  buildTimelineEvents,
+  formatDuration,
+  TimelineEvent,
+  TimelineEventType,
+} from "./timeline-events";
 
 interface TimelineTabProps {
   lvnzyProject: any;
 }
-function getFormattedDateString(dateStr: string) {
-  const mDate = moment(dateStr, "DD-MM-YYYY");
-  if (mDate.isValid()) {
-    return mDate.format("MMM YYYY");
-  }
-  return "Not Available";
-}
 
-function getMonthsDiff(dateStart: string, dateComp: string) {
-  const sDate = moment(dateStart, "DD-MM-YYYY");
-  const cDate = moment(dateComp, "DD-MM-YYYY");
-  let months = cDate.diff(sDate, "months");
-  let yrs;
-  if (months >= 12) {
-    yrs = Math.floor(months / 12);
-    months = months - yrs * 12;
-  }
-  let txtDelay = yrs
-    ? `${yrs} yrs${months ? `, ${months} months` : ""}`
-    : `${months} months`;
-  if (sDate.isValid() && cDate.isValid()) {
-    return ` by ${txtDelay}`;
-  }
-  return "";
-}
+// darker text shades, the identifier colors are too light for text
+const TYPE_STYLE: Record<
+  TimelineEventType,
+  { dot: string; text: string; label: string }
+> = {
+  registered: {
+    dot: COLORS.primaryColor,
+    text: COLORS.primaryColor,
+    label: "Registered",
+  },
+  extension: {
+    dot: COLORS.orangeIdentifier,
+    text: COLORS.orangeIdentifier,
+    label: "Extension",
+  },
+  complaints: { dot: COLORS.redIdentifier, text: "#c94f4f", label: "Complaints" },
+  completion: {
+    dot: COLORS.greenIdentifier,
+    text: COLORS.darkGreenIdentifier,
+    label: "Completion",
+  },
+};
 
-export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
+const COMPLAINT_PREVIEW_COUNT = 2;
+// tab background, used to fill hollow dots
+const TAB_BG = "#f9f8f5";
+
+const fmt = (d?: moment.Moment) => (d ? d.format("MMM YYYY") : "N/A");
+
+const getDateLabel = (event: TimelineEvent) => {
+  if (!event.date) return "Date not available";
+  const last = event.complaints?.[event.complaints.length - 1]?.date;
+  if (last && last.format("MMM") !== event.date.format("MMM")) {
+    return `${event.date.format("MMM")} – ${last.format("MMM YYYY")}`;
+  }
+  return event.date.format("MMM YYYY");
+};
+
+const Dot = ({ color, hollow }: { color: string; hollow?: boolean }) => (
+  <div
+    style={{
+      width: 12,
+      height: 12,
+      borderRadius: "50%",
+      border: `2px solid ${color}`,
+      backgroundColor: hollow ? TAB_BG : color,
+    }}
+  />
+);
+
+const ComplaintList = ({ event }: { event: TimelineEvent }) => {
   const fs = useBrick360FontSize();
-  const [timelines, setTimelines] = useState<any[]>([]);
-  useEffect(() => {
-    let timelines: any[] = [];
-    try {
-      const projectCurrentPhaseTimeline = lvnzyProject.originalProjectId.info
-        .reraProjectId.projectDetails.listOfRegistrationsExtensions
-        ? lvnzyProject.originalProjectId.info.reraProjectId.projectDetails
-            .listOfRegistrationsExtensions
-        : [];
-      timelines.push({
-        name: lvnzyProject.originalProjectId.info.reraProjectId.projectDetails
-          .projectName,
-        reraNumber:
-          lvnzyProject.originalProjectId.info.reraProjectId.projectDetails
-            .projectRegistrationNumber,
-        timeline: projectCurrentPhaseTimeline.sort((a: any, b: any) =>
-          moment(a.startDate, "DD-MM-YYYY").diff(
-            moment(b.startDate, "DD-MM-YYYY"),
-          ),
-        ),
-      });
-
-      lvnzyProject.developer.reraOtherPhases
-        .filter(
-          (r: any) =>
-            !!r.projectDetails && !!r.projectDetails.listOfRegistrationsExtensions,
-        )
-        .forEach((p: any) => {
-          timelines.push({
-            name: p.projectDetails.projectName,
-            reraNumber: p.projectDetails.projectRegistrationNumber,
-            timeline: p.projectDetails.listOfRegistrationsExtensions.sort(
-              (a: any, b: any) =>
-                moment(a.startDate, "DD-MM-YYYY").diff(
-                  moment(b.startDate, "DD-MM-YYYY"),
-                ),
-            ),
-          });
-        });
-
-      timelines = timelines.sort((a: any, b: any) => {
-        const diff = moment(a.timeline[0].completionDate, "DD-MM-YYYY").diff(
-          moment(b.timeline[0].completionDate, "DD-MM-YYYY"),
-        );
-        return diff;
-      });
-
-      setTimelines(
-        timelines.map((t, i) => {
-          return {
-            dot: (
-              <div
-                style={{
-                  height: 20,
-                  width: 20,
-                  border: `2px solid ${COLORS.textColorDark}`,
-                  backgroundColor: COLORS.primaryColor,
-                  borderRadius: "50%",
-                  marginTop: -8,
-                }}
-              ></div>
-            ),
-            children: (
-              <Flex vertical>
-                <Flex gap={8} align="center" style={{ marginBottom: 4 }}>
-                  <Typography.Text
-                    style={{
-                      fontSize: FONT_SIZE.HEADING_4,
-                      lineHeight: "110%",
-                      textTransform: "uppercase",
-                      color: COLORS.primaryColor,
-                    }}
-                  >
-                    {moment(
-                      t.timeline[t.timeline.length - 1].completionDate,
-                      "DD-MM-YYYY",
-                    ).format("MMM YYYY")}
-                  </Typography.Text>
-                  {t.timeline.length > 1 ? (
-                    <Flex>
-                      <Typography.Text
-                        style={{
-                          color: COLORS.orangeIdentifier,
-                          border: `1px solid ${COLORS.orangeIdentifier}`,
-                          padding: "1px 2px",
-                          fontSize: FONT_SIZE.HEADING_3,
-                          borderRadius: 4,
-                        }}
-                      >
-                        Delayed
-                        {getMonthsDiff(
-                          t.timeline[0].completionDate,
-                          t.timeline[t.timeline.length - 1].completionDate,
-                        )}
-                      </Typography.Text>
-                    </Flex>
-                  ) : null}
-                </Flex>
-                <Flex align="center" gap={8} style={{ marginBottom: 8 }}>
-                  <Flex vertical gap={4}>
-                    <Typography.Text
-                      style={{
-                        fontSize: fs.HEADING_3,
-                        lineHeight: "110%",
-                      }}
-                    >
-                      {capitalize(t.name)}
-                    </Typography.Text>
-                    <Typography.Text
-                      style={{
-                        fontSize: FONT_SIZE.HEADING_4,
-                        lineHeight: "110%",
-                        textTransform: "uppercase",
-                        color: COLORS.textColorLight,
-                      }}
-                    >
-                      RERA: {capitalize(t.reraNumber)}
-                    </Typography.Text>
-                  </Flex>
-                </Flex>
-                <Flex vertical>
-                  {t.timeline.map((entry: any, index: number) => {
-                    return (
-                      <Flex>
-                        <Typography.Text
-                          style={{
-                            marginRight: 4,
-                            color: COLORS.textColorMedium,
-                            fontSize: fs.HEADING_4,
-                          }}
-                        >
-                          {index == 0 ? "Initial Timeline" : "Extension"}:
-                        </Typography.Text>
-                        <Typography.Text
-                          style={{
-                            color: COLORS.textColorMedium,
-                            fontSize: fs.HEADING_4,
-                          }}
-                        >
-                          {getFormattedDateString(entry.startDate)} -{" "}
-                          {getFormattedDateString(entry.completionDate)}
-                        </Typography.Text>
-                      </Flex>
-                    );
-                  })}
-                </Flex>
-              </Flex>
-            ),
-          };
-        }),
-      );
-    } catch (err) {
-      console.log("error while setting timelines");
-    }
-  }, [lvnzyProject]);
+  const [expanded, setExpanded] = useState(false);
+  const complaints = event.complaints || [];
+  const visible = expanded
+    ? complaints
+    : complaints.slice(0, COMPLAINT_PREVIEW_COUNT);
 
   return (
-    <Flex vertical style={{ padding: "32px 16px" }}>
-      {/* <Flex
-        style={{
-          width: "100",
-          display: "inline",
-          marginTop: 16,
-          marginBottom: 32,
-        }}
-      >
-        <Tag
-          style={{
-            lineHeight: "120%",
-            padding: "4px 8px",
-            borderRadius: 8,
-            color: COLORS.textColorDark,
-            fontSize: FONT_SIZE.PARA,
-            width: "100",
-            textWrap: "initial",
-          }}
-          color="processing"
+    <Flex
+      vertical
+      gap={6}
+      style={{
+        marginTop: 6,
+        padding: "8px 10px",
+        borderLeft: `2px solid ${COLORS.redIdentifier}`,
+        backgroundColor: TAB_BG,
+        borderRadius: 4,
+      }}
+    >
+      {visible.map((c, i) => (
+        <Flex key={i} vertical gap={0}>
+          <Typography.Text
+            style={{ fontSize: fs.HEADING_4, color: COLORS.textColorDark }}
+          >
+            {c.subject}
+          </Typography.Text>
+          {c.date ? (
+            <Typography.Text
+              style={{ fontSize: fs.SUB_TEXT, color: COLORS.textColorLight }}
+            >
+              Filed {c.date.format("D MMM YYYY")}
+            </Typography.Text>
+          ) : null}
+        </Flex>
+      ))}
+      {complaints.length > COMPLAINT_PREVIEW_COUNT ? (
+        <Typography.Link
+          onClick={() => setExpanded((v) => !v)}
+          style={{ fontSize: fs.HEADING_4, width: "fit-content" }}
         >
-          The timeline shows different phases of the same project as per RERA in
-          chronological order.
-        </Tag>
-      </Flex> */}
-      <Timeline items={timelines}></Timeline>
+          {expanded ? "Show less" : `Show all ${complaints.length}`}
+        </Typography.Link>
+      ) : null}
     </Flex>
   );
 };
 
+const EventBlock = ({
+  event,
+  showPhase,
+}: {
+  event: TimelineEvent;
+  showPhase: boolean;
+}) => {
+  const fs = useBrick360FontSize();
+  const style = TYPE_STYLE[event.type];
+  const count = event.complaints?.length || 0;
+
+  let title = "";
+  let detail = "";
+  switch (event.type) {
+    case "registered":
+      title = capitalize(event.phase.name);
+      detail = `RERA ${event.phase.reraNumber.toUpperCase()} · Target completion ${fmt(event.toDate)}`;
+      break;
+    case "extension":
+      title = event.label ? `Extension taken · ${event.label}` : "Extension taken";
+      // RERA data sometimes has the new date before the old one
+      detail =
+        event.fromDate && event.toDate && !event.toDate.isBefore(event.fromDate)
+          ? `Completion moved ${fmt(event.fromDate)} → ${fmt(event.toDate)}${
+              event.delayMonths
+                ? ` (+${formatDuration(event.delayMonths)})`
+                : ""
+            }`
+          : `Completion set to ${fmt(event.toDate)}`;
+      break;
+    case "complaints":
+      title = `${count} complaint${count === 1 ? "" : "s"} registered`;
+      break;
+    case "completion":
+      title = event.isFuture ? "Expected completion" : "Completion deadline";
+      break;
+  }
+
+  return (
+    <Flex
+      vertical
+      gap={2}
+      style={{
+        backgroundColor: "#fff",
+        borderRadius: 8,
+        padding: "10px 12px",
+        marginTop: -4,
+      }}
+    >
+      <Flex gap={8} align="center" wrap="wrap">
+        <Typography.Text
+          style={{
+            fontSize: fs.SUB_TEXT,
+            textTransform: "uppercase",
+            color: COLORS.textColorLight,
+            letterSpacing: 0.4,
+          }}
+        >
+          {getDateLabel(event)}
+        </Typography.Text>
+        <Typography.Text
+          style={{
+            fontSize: fs.SUB_TEXT,
+            textTransform: "uppercase",
+            color: style.text,
+            fontWeight: 600,
+            letterSpacing: 0.4,
+          }}
+        >
+          {style.label}
+        </Typography.Text>
+        {event.type === "completion" && event.delayMonths ? (
+          <Typography.Text
+            style={{
+              color: COLORS.orangeIdentifier,
+              border: `1px solid ${COLORS.orangeIdentifier}`,
+              padding: "0 4px",
+              fontSize: fs.SUB_TEXT,
+              borderRadius: 4,
+            }}
+          >
+            Delayed by {formatDuration(event.delayMonths)}
+          </Typography.Text>
+        ) : null}
+      </Flex>
+      <Typography.Text
+        style={{
+          fontSize: fs.HEADING_3,
+          lineHeight: "120%",
+          color: COLORS.textColorDark,
+          fontWeight: 500,
+        }}
+      >
+        {title}
+      </Typography.Text>
+      {showPhase && event.type !== "registered" ? (
+        <Typography.Text
+          style={{ fontSize: fs.HEADING_4, color: COLORS.textColorMedium }}
+        >
+          {capitalize(event.phase.name)}
+          {event.phase.isCurrent ? " · This project" : ""}
+        </Typography.Text>
+      ) : null}
+      {detail ? (
+        <Typography.Text
+          style={{ fontSize: fs.HEADING_4, color: COLORS.textColorMedium }}
+        >
+          {detail}
+        </Typography.Text>
+      ) : null}
+      {event.type === "complaints" ? <ComplaintList event={event} /> : null}
+    </Flex>
+  );
+};
+
+const SummaryItem = ({
+  color,
+  count,
+  label,
+}: {
+  color: string;
+  count: number;
+  label: string;
+}) => {
+  const fs = useBrick360FontSize();
+  return (
+    <Flex align="center" gap={6}>
+      <Dot color={color} />
+      <Typography.Text
+        style={{ fontSize: fs.HEADING_3, fontWeight: 600, color: COLORS.textColorDark }}
+      >
+        {count}
+      </Typography.Text>
+      <Typography.Text
+        style={{ fontSize: fs.HEADING_4, color: COLORS.textColorMedium }}
+      >
+        {label}
+      </Typography.Text>
+    </Flex>
+  );
+};
+
+const PhaseChip = ({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) => {
+  const fs = useBrick360FontSize();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        flexShrink: 0,
+        cursor: "pointer",
+        padding: "4px 10px",
+        borderRadius: 16,
+        fontSize: fs.HEADING_4,
+        fontFamily: "inherit",
+        border: `1px solid ${active ? COLORS.primaryColor : COLORS.borderColorMedium}`,
+        backgroundColor: active ? COLORS.bgColorBlue : "#fff",
+        color: active ? COLORS.textColorDark : COLORS.textColorMedium,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {label}
+    </button>
+  );
+};
+
+export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
+  const fs = useBrick360FontSize();
+  const { phases, events, counts } = useMemo(
+    () => buildTimelineEvents(lvnzyProject),
+    [lvnzyProject],
+  );
+  const [phaseKey, setPhaseKey] = useState<string>("all");
+
+  const filtered = useMemo(
+    () =>
+      phaseKey === "all"
+        ? events
+        : events.filter((e) => e.phase.key === phaseKey),
+    [events, phaseKey],
+  );
+
+  const showPhase = phases.length > 1 && phaseKey === "all";
+
+  const items = useMemo(() => {
+    const result: any[] = [];
+    let lastYear: string | null = null;
+    let todayShown = false;
+
+    filtered.forEach((event) => {
+      if (!todayShown && event.date && event.isFuture) {
+        todayShown = true;
+        result.push({
+          key: "today",
+          style: { paddingBottom: 16 },
+          dot: <Dot color={COLORS.textColorDark} hollow />,
+          children: (
+            <Typography.Text
+              style={{
+                fontSize: fs.SUB_TEXT,
+                textTransform: "uppercase",
+                letterSpacing: 0.4,
+                color: "#fff",
+                backgroundColor: COLORS.textColorDark,
+                padding: "2px 8px",
+                borderRadius: 10,
+                fontWeight: 600,
+              }}
+            >
+              Today · {moment().format("MMM YYYY")}
+            </Typography.Text>
+          ),
+        });
+      }
+
+      const year = event.date ? String(event.date.year()) : "Undated";
+      if (year !== lastYear) {
+        lastYear = year;
+        result.push({
+          key: `year-${year}`,
+          style: { paddingBottom: 14 },
+          dot: (
+            <div
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                backgroundColor: COLORS.borderColorDark,
+              }}
+            />
+          ),
+          children: (
+            <Typography.Text
+              style={{
+                fontSize: fs.HEADING_3,
+                fontWeight: 600,
+                color: COLORS.textColorDark,
+                lineHeight: "100%",
+              }}
+            >
+              {year}
+            </Typography.Text>
+          ),
+        });
+      }
+
+      const style = TYPE_STYLE[event.type];
+      result.push({
+        key: event.id,
+        style: { paddingBottom: 12 },
+        dot: <Dot color={style.dot} hollow={event.isFuture} />,
+        children: <EventBlock event={event} showPhase={showPhase} />,
+      });
+    });
+    return result;
+  }, [filtered, showPhase, fs]);
+
+  if (!events.length) return null;
+
+  return (
+    <Flex vertical style={{ padding: "32px 16px" }}>
+      <Flex
+        wrap="wrap"
+        gap={20}
+        style={{
+          backgroundColor: "#fff",
+          borderRadius: 8,
+          padding: "10px 14px",
+          marginBottom: 16,
+          width: "fit-content",
+        }}
+      >
+        <SummaryItem
+          color={COLORS.primaryColor}
+          count={counts.phases}
+          label={counts.phases === 1 ? "RERA phase" : "RERA phases"}
+        />
+        <SummaryItem
+          color={COLORS.orangeIdentifier}
+          count={counts.extensions}
+          label={counts.extensions === 1 ? "Extension" : "Extensions"}
+        />
+        <SummaryItem
+          color={COLORS.redIdentifier}
+          count={counts.complaints}
+          label={counts.complaints === 1 ? "Complaint" : "Complaints"}
+        />
+      </Flex>
+
+      {phases.length > 1 ? (
+        <Flex
+          gap={6}
+          style={{
+            overflowX: "auto",
+            scrollbarWidth: "none",
+            marginBottom: 20,
+          }}
+        >
+          <PhaseChip
+            label="All phases"
+            active={phaseKey === "all"}
+            onClick={() => setPhaseKey("all")}
+          />
+          {phases.map((p) => (
+            <PhaseChip
+              key={p.key}
+              label={capitalize(p.name)}
+              active={phaseKey === p.key}
+              onClick={() => setPhaseKey(p.key)}
+            />
+          ))}
+        </Flex>
+      ) : null}
+
+      <Timeline className={styles.timeline} items={items} />
+    </Flex>
+  );
+};
