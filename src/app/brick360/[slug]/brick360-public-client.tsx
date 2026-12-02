@@ -12,6 +12,10 @@ import { Button, Drawer, Flex, Typography } from "antd";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "./brick360-public.module.css";
+import {
+  HIDE_LOCKED_SECTION_CONTENT,
+  LOCKED_SECTION_KEYS,
+} from "./public-report-config";
 import { LockOutlined } from "@ant-design/icons";
 
 // LandingHeader is fixed to the top of the viewport at this height (see
@@ -249,6 +253,13 @@ export default function Brick360PublicClient({
                   stickyTop={isMobile ? HEADER_HEIGHT : 0}
                   // shown as the report's FAQ tab
                   faq={faq}
+                  // teaser only here - the full report is in brickchat
+                  lockedSections={{
+                    keys: LOCKED_SECTION_KEYS,
+                    ctaLabel: "View Full Report",
+                    ctaHref: askHref,
+                    hideContent: HIDE_LOCKED_SECTION_CONTENT,
+                  }}
                   onMapConfigChange={(config) => {
                     // no map on this page - on mobile, "See on Map" opens the
                     // drawer with the "Open Full Report" teaser instead

@@ -5,6 +5,10 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import Brick360PublicClient, { BreadcrumbItem } from "./brick360-public-client";
+import {
+  HIDE_LOCKED_SECTION_CONTENT,
+  LOCKED_SECTION_KEYS,
+} from "./public-report-config";
 
 const SITE_URL = "https://www.brickfi.in";
 
@@ -200,8 +204,70 @@ const withoutMapOnlyFields = (drivers: any[] = []) =>
 // The report as the page's client component gets it: everything it serializes
 // into the HTML, so fields nothing in the public report reads are left out
 // (the full report is 1.5 MB+ and was the bulk of the page).
+// With HIDE_LOCKED_SECTION_CONTENT, the locked sections' data stays out of
+// the HTML too, not just out of the rendered page: each locked pillar's data
+// points keep only their rating (the section nav's score badge), and the
+// developer / financials pillars' extras are dropped - the developer's RERA
+// project lists, corridor pricing, costing details and the listed rate.
+const withoutLockedSectionData = (p: LvnzyProject): LvnzyProject => {
+  if (!HIDE_LOCKED_SECTION_CONTENT) return p;
+  const locked = new Set(LOCKED_SECTION_KEYS);
+  const score = p.score && { ...(p.score as Record<string, any>) };
+  for (const key of locked) {
+    if (!score?.[key] || typeof score[key] !== "object") continue;
+    score[key] = Object.fromEntries(
+      Object.entries(score[key]).map(([dataPoint, value]: [string, any]) => [
+        dataPoint,
+        value && typeof value === "object" ? { rating: value.rating } : value,
+      ]),
+    );
+  }
+  const original = p.originalProjectId;
+  const info = original?.info as any;
+  return {
+    ...p,
+    score: score as LvnzyProject["score"],
+    ...(locked.has("developer")
+      ? {
+          developer: p.developer && {
+            ...p.developer,
+            reraOtherProjects: undefined,
+            reraOtherPhases: undefined,
+          },
+        }
+      : {}),
+    ...(locked.has("financials")
+      ? {
+          investment: p.investment && {
+            ...p.investment,
+            corridorPricing: undefined,
+          },
+          meta: p.meta && { ...p.meta, costingDetails: undefined },
+        }
+      : {}),
+    originalProjectId: original && {
+      ...original,
+      info: info && {
+        ...info,
+        ...(locked.has("financials") ? { rate: undefined } : {}),
+        ...(locked.has("developer") && info.developerId
+          ? {
+              developerId: { ...info.developerId, developerProjects: undefined },
+            }
+          : {}),
+      },
+    },
+  } as LvnzyProject;
+};
+
 const toPublicProject = (p: LvnzyProject): LvnzyProject => {
-  const { audits: _audits, ...rest } = p as LvnzyProject & { audits?: unknown };
+  // scoreOriginal: the scores before adjustment - nothing in the app reads
+  // them, and they'd carry the locked sections' text into the HTML
+  const {
+    audits: _audits,
+    scoreOriginal: _scoreOriginal,
+    ...rest
+  } = p as LvnzyProject & { audits?: unknown; scoreOriginal?: unknown };
   const original = p.originalProjectId;
   const info = original?.info;
   const developerProjectsLoaded = Array.isArray(
@@ -314,7 +380,7 @@ export default async function Brick360PublicPage({ params }: PageProps) {
       />
       <Brick360PublicClient
         slug={canonicalSlug}
-        project={toPublicProject(project)}
+        project={withoutLockedSectionData(toPublicProject(project))}
         breadcrumbs={buildBreadcrumbs(project)}
         faq={faqOf(project)}
       />

@@ -652,10 +652,31 @@ export function BrickChatCore({
       selectedProject?.projectSlug || "",
       !!selectedProject?.projectSlug,
     );
+  // The 360 report is for signed-in users only. A guest who picks a project
+  // gets the sign-in popup instead, and the project opens once they've
+  // signed in (see the effect below). While a stored user is still loading
+  // it just waits - no popup for someone who's already signed in.
+  const [pendingReportProject, setPendingReportProject] =
+    useState<ProjectResult | null>(null);
   const handleSelectProject = (project: ProjectResult) => {
+    if (!user?._id) {
+      setPendingReportProject(project);
+      if (!userLoading) openLoginPrompt();
+      return;
+    }
     setSelectedProject(project);
     setPillarMapConfig(null);
   };
+  useEffect(() => {
+    if (!user?._id || !pendingReportProject) return;
+    setSelectedProject(pendingReportProject);
+    setPillarMapConfig(null);
+    setPendingReportProject(null);
+  }, [user?._id, pendingReportProject]);
+  // signed out with a report open - close it
+  useEffect(() => {
+    if (!userLoading && !user?._id) setSelectedProject(null);
+  }, [userLoading, user?._id]);
 
   // /app/<projectRef>: open that project once pinned projects have loaded -
   // straight from the pinned list when it's already there, otherwise fetch
@@ -670,6 +691,16 @@ export function BrickChatCore({
     !!projectRef &&
     resolvedProjectRef !== projectRef &&
     (userLoading || !!user?._id);
+  // a guest on /app/<projectRef> gets the sign-in popup (once) - the effect
+  // below opens the project as soon as they've signed in
+  const projectRefPromptedRef = useRef(false);
+  useEffect(() => {
+    if (!projectRef || userLoading || user?._id) return;
+    if (projectRefPromptedRef.current) return;
+    projectRefPromptedRef.current = true;
+    openLoginPrompt();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectRef, userLoading, user?._id]);
   useEffect(() => {
     if (!projectRef || !user?._id || pinnedProjectsLoading) return;
     if (handledProjectRefRef.current === projectRef) return;
@@ -2669,8 +2700,12 @@ export function BrickChatCore({
       <Modal
         open={loginModalOpen && !user?._id}
         // dismissable - a guest who closes it gets it back on their next
-        // submit (see the one-free-query check in handleSearch)
-        onCancel={() => setLoginModalOpen(false)}
+        // submit (see the one-free-query check in handleSearch), or the next
+        // project they try to open
+        onCancel={() => {
+          setLoginModalOpen(false);
+          setPendingReportProject(null);
+        }}
         footer={null}
         style={{ padding: 0 }}
         styles={{
@@ -2690,7 +2725,11 @@ export function BrickChatCore({
               color: COLORS.textColorMedium,
             }}
           >
-            Login or Signup with your mobile to keep this conversation going.
+            {pendingReportProject
+              ? `Login or Signup with your mobile to see the full report for ${pendingReportProject.projectName}.`
+              : projectRef && !selectedProject
+                ? "Login or Signup with your mobile to see this project's full report."
+                : "Login or Signup with your mobile to keep this conversation going."}
           </Typography.Text>
           {/* useAuth invalidates a different query client than the app's,
             so refetch the user here to pick up the new sign in */}

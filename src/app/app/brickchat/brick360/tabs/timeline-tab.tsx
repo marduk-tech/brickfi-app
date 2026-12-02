@@ -3,7 +3,9 @@
 // Timeline tab - RERA phases, extensions and complaints in date order
 import { useBrick360FontSize } from "../use-font-size";
 import React, { useMemo, useState } from "react";
-import { Flex, Timeline, Typography } from "antd";
+import { LockOutlined } from "@ant-design/icons";
+import { Button, ConfigProvider, Flex, Timeline, Typography } from "antd";
+import Link from "next/link";
 import moment from "moment";
 import { COLORS } from "@/theme/style-constants";
 import { capitalize } from "@/libs/lvnzy-helper";
@@ -17,7 +19,30 @@ import {
 
 interface TimelineTabProps {
   lvnzyProject: any;
+  /**
+   * Public report only: with more than MAX_PUBLIC_MILESTONES milestones
+   * (registrations, extensions, complaints), the timeline stops after that
+   * many and a "See Full Timeline" button links here instead.
+   */
+  fullTimelineHref?: string;
 }
+
+const MAX_PUBLIC_MILESTONES = 3;
+
+// a teaser event (past the public milestone limit) - visible, not readable
+const Blurred = ({ children }: { children: React.ReactNode }) => (
+  <div
+    aria-hidden
+    style={{ filter: "blur(4px)", pointerEvents: "none", userSelect: "none" }}
+  >
+    {children}
+  </div>
+);
+const MILESTONE_TYPES: TimelineEventType[] = [
+  "registered",
+  "extension",
+  "complaints",
+];
 
 // darker text shades, the identifier colors are too light for text
 const TYPE_STYLE: Record<
@@ -60,8 +85,8 @@ const getDateLabel = (event: TimelineEvent) => {
 const Dot = ({ color, hollow }: { color: string; hollow?: boolean }) => (
   <div
     style={{
-      width: 12,
-      height: 12,
+      width: 8,
+      height: 8,
       borderRadius: "50%",
       border: `2px solid ${color}`,
       backgroundColor: hollow ? TAB_BG : color,
@@ -309,7 +334,10 @@ const PhaseChip = ({
   );
 };
 
-export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
+export const TimelineTab = ({
+  lvnzyProject,
+  fullTimelineHref,
+}: TimelineTabProps) => {
   const fs = useBrick360FontSize();
   const { phases, events, counts } = useMemo(
     () => buildTimelineEvents(lvnzyProject),
@@ -324,6 +352,27 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
         : events.filter((e) => e.phase.key === phaseKey),
     [events, phaseKey],
   );
+
+  // the events shown: everything, or - with fullTimelineHref and more than
+  // MAX_PUBLIC_MILESTONES milestones - up to and including the next
+  // milestone after the allowed ones. Events from teaserFrom on (everything
+  // after the last allowed milestone) are blurred, under the button.
+  const { shown, teaserFrom } = useMemo(() => {
+    const isMilestone = (e: TimelineEvent) => MILESTONE_TYPES.includes(e.type);
+    if (
+      !fullTimelineHref ||
+      filtered.filter(isMilestone).length <= MAX_PUBLIC_MILESTONES
+    ) {
+      return { shown: filtered, teaserFrom: null };
+    }
+    const milestoneIndexes = filtered
+      .map((e, i) => (isMilestone(e) ? i : -1))
+      .filter((i) => i >= 0);
+    return {
+      shown: filtered.slice(0, milestoneIndexes[MAX_PUBLIC_MILESTONES] + 1),
+      teaserFrom: milestoneIndexes[MAX_PUBLIC_MILESTONES - 1] + 1,
+    };
+  }, [filtered, fullTimelineHref]);
 
   const showPhase = phases.length > 1 && phaseKey === "all";
 
@@ -349,33 +398,11 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
   const items = useMemo(() => {
     const result: any[] = [];
     let lastYear: string | null = null;
-    let todayShown = false;
 
-    filtered.forEach((event) => {
-      if (!todayShown && event.date && event.isFuture) {
-        todayShown = true;
-        result.push({
-          key: "today",
-          style: { paddingBottom: 16 },
-          dot: <Dot color={COLORS.textColorDark} hollow />,
-          children: (
-            <Typography.Text
-              style={{
-                fontSize: fs.SUB_TEXT,
-                textTransform: "uppercase",
-                letterSpacing: 0.4,
-                color: "#fff",
-                backgroundColor: COLORS.textColorDark,
-                padding: "2px 8px",
-                borderRadius: 10,
-                fontWeight: 600,
-              }}
-            >
-              Today · {moment().format("MMM YYYY")}
-            </Typography.Text>
-          ),
-        });
-      }
+    shown.forEach((event, i) => {
+      const isTeaser = teaserFrom !== null && i >= teaserFrom;
+      const maybeBlur = (node: React.ReactNode) =>
+        isTeaser ? <Blurred>{node}</Blurred> : node;
 
       const year = event.date ? String(event.date.year()) : "Undated";
       if (year !== lastYear) {
@@ -383,7 +410,7 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
         result.push({
           key: `year-${year}`,
           style: { paddingBottom: 14 },
-          dot: (
+          dot: maybeBlur(
             <div
               style={{
                 width: 6,
@@ -391,33 +418,62 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
                 borderRadius: "50%",
                 backgroundColor: COLORS.borderColorDark,
               }}
-            />
+            />,
           ),
-          children: (
+          children: maybeBlur(
             <Typography.Text
               style={{
-                fontSize: fs.HEADING_3,
-                fontWeight: 600,
+                fontSize: fs.HEADING_2,
+                fontWeight: 300,
                 color: COLORS.textColorDark,
                 lineHeight: "100%",
               }}
             >
               {year}
-            </Typography.Text>
+            </Typography.Text>,
           ),
         });
       }
 
       const style = TYPE_STYLE[event.type];
+      const block = maybeBlur(
+        <EventBlock event={event} showPhase={showPhase} />,
+      );
       result.push({
         key: event.id,
         style: { paddingBottom: 12 },
-        dot: <Dot color={style.dot} hollow={event.isFuture} />,
-        children: <EventBlock event={event} showPhase={showPhase} />,
+        dot: maybeBlur(<Dot color={style.dot} hollow={event.isFuture} />),
+        // the last teaser event carries the button, over its blurred block
+        children:
+          isTeaser && i === shown.length - 1 && fullTimelineHref ? (
+            <div style={{ position: "relative" }}>
+              {block}
+              <Flex
+                align="center"
+                justify="center"
+                style={{ position: "absolute", inset: 0 }}
+              >
+                {/* same style as the locked sections' "View Full Report"
+                    button */}
+                <Link href={fullTimelineHref}>
+                  <Button
+                    type="default"
+                    size="small"
+                    icon={<LockOutlined />}
+                    style={{ boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)" }}
+                  >
+                    See Full Timeline
+                  </Button>
+                </Link>
+              </Flex>
+            </div>
+          ) : (
+            block
+          ),
       });
     });
     return result;
-  }, [filtered, showPhase, fs]);
+  }, [shown, teaserFrom, showPhase, fs, fullTimelineHref]);
 
   if (!events.length) return null;
 
@@ -476,7 +532,13 @@ export const TimelineTab = ({ lvnzyProject }: TimelineTabProps) => {
         </Flex>
       ) : null}
 
-      <Timeline className={styles.timeline} items={items} />
+      {/* antd paints a white box (dotBg) behind custom dots, which shows on
+          the beige tab background */}
+      <ConfigProvider
+        theme={{ components: { Timeline: { dotBg: "transparent" } } }}
+      >
+        <Timeline className={styles.timeline} items={items} />
+      </ConfigProvider>
     </Flex>
   );
 };

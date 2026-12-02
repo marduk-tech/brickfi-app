@@ -1,7 +1,9 @@
 "use client";
 
 import { useBrick360FontSize } from "./use-font-size";
-import { Button, Flex, Modal, Typography } from "antd";
+import { LockOutlined } from "@ant-design/icons";
+import { Button, Flex, Modal, Skeleton, Typography } from "antd";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetchLvnzyProjectBySlug } from "@/hooks/use-lvnzy-project";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
@@ -92,7 +94,24 @@ interface Brick360InlineProps {
    * seo.faq. No questions, no tab.
    */
   faq?: Brick360Faq;
+  /**
+   * Sections shown as a teaser only - blurred, capped in height, with a
+   * button to the full report over them (the public /brick360/[slug] page).
+   * Their tabs stay in the nav. With hideContent the section's content isn't
+   * rendered at all (a placeholder sits under the blur, so nothing of it is
+   * in the HTML); without it the real content is rendered, just not readable
+   * or clickable. Omitted in brickchat: everything is open.
+   */
+  lockedSections?: {
+    keys: string[];
+    ctaLabel: string;
+    ctaHref: string;
+    hideContent?: boolean;
+  };
 }
+
+// How much of a locked section shows under the blur
+const LOCKED_SECTION_HEIGHT = 360;
 
 // Inline, brickchat-embedded variant of Brick360v2 (see
 // components/brick-360/brick360-v2.tsx) - same tabs/data, two differences:
@@ -112,6 +131,7 @@ export function Brick360Inline({
   onMapConfigChange,
   stickyTop = 0,
   faq: faqProp,
+  lockedSections,
 }: Brick360InlineProps) {
   const [isClosing, setIsClosing] = useState(false);
   const handleClose = () => {
@@ -409,7 +429,12 @@ export function Brick360Inline({
             ))}
           </dl>
         ) : (
-          <TimelineTab lvnzyProject={lvnzyProject} />
+          <TimelineTab
+            lvnzyProject={lvnzyProject}
+            // public report: long timelines are cut short, linking to the
+            // full report
+            fullTimelineHref={lockedSections?.ctaHref}
+          />
         ),
     };
   });
@@ -605,7 +630,58 @@ export function Brick360Inline({
                 ></GradientBar>
               ) : null}
             </Flex>
-            {item.children}
+            {lockedSections?.keys.includes(item.key) ? (
+              <div
+                style={{
+                  position: "relative",
+                  maxHeight: LOCKED_SECTION_HEIGHT,
+                  overflow: "hidden",
+                  borderRadius: 12,
+                }}
+              >
+                <div
+                  aria-hidden
+                  style={{
+                    filter: "blur(6px)",
+                    pointerEvents: "none",
+                    userSelect: "none",
+                  }}
+                >
+                  {lockedSections.hideContent ? (
+                    // stands in for the content, which isn't rendered
+                    <Flex vertical gap={16} style={{ padding: "8px 0" }}>
+                      <Skeleton paragraph={{ rows: 4 }} />
+                      <Skeleton paragraph={{ rows: 3 }} />
+                    </Flex>
+                  ) : (
+                    item.children
+                  )}
+                </div>
+                <Flex
+                  align="center"
+                  justify="center"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    backgroundColor: "rgba(249, 248, 245, 0.35)",
+                  }}
+                >
+                  {/* same style as the public page's map overlay button */}
+                  <Link href={lockedSections.ctaHref}>
+                    <Button
+                      type="default"
+                      size="small"
+                      icon={<LockOutlined />}
+                      style={{ boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)" }}
+                    >
+                      {lockedSections.ctaLabel}
+                    </Button>
+                  </Link>
+                </Flex>
+              </div>
+            ) : (
+              item.children
+            )}
           </section>
         ))}
       </Flex>
