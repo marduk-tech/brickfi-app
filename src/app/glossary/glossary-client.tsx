@@ -10,7 +10,7 @@ import { ArrowRightOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Card, Col, Flex, Row, Spin, Typography } from "antd";
 import Link from "next/link";
-import React, { useEffect, useState } from "react";
+import React from "react";
 
 interface GlossaryItem {
   title?: string;
@@ -178,13 +178,6 @@ export default function GlossaryClient() {
 
   const { isMobile } = useDevice();
 
-  const [flickerWait, setFlickerWait] = useState(true);
-
-  useEffect(() => {
-    setTimeout(() => {
-      setFlickerWait(false);
-    }, 1000);
-  });
 
   // Extract items from glossary documents and group by letter
   const groupedItems = React.useMemo(() => {
@@ -212,7 +205,7 @@ export default function GlossaryClient() {
     }
   };
 
-  if (isLoading || flickerWait) {
+  if (isLoading) {
     return (
       <Flex
         align="center"
