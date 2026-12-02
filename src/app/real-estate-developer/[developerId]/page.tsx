@@ -28,10 +28,9 @@ const getDeveloper = cache(async (slug: string) => {
 });
 
 const DESCRIPTIONS = [
-  "View the Brickfi 360 Report to evaluate project performance, execution quality, and important checks before making a property investment.",
-  "Check the Brickfi 360 Report for insights into completed developments, delivery credibility, and details that support better property decisions.",
-  "See the Brickfi 360 Report to review project history, builder reputation, and essential factors buyers should know before investing.",
-  "Explore the Brickfi 360 Report to learn about project delivery, track record, and what matters most when choosing a property.",
+  "Explore Brickfi AI to evaluate project performance, execution quality, and important checks before making a property investment.",
+  "Check out Brickfi AI for insights into completed developments, delivery credibility, and details that support better property decisions.",
+  "Analyse with Brickfi AI to review project history, builder reputation, and essential factors buyers should know before investing.",
 ];
 
 // One of DESCRIPTIONS, picked from the slug - varied across developers, but
@@ -46,7 +45,7 @@ const descriptionFor = (slug: string): string => {
 // SEO overrides (admin > Marketing > SEO Optimize) win over the defaults
 const titleFor = (developer: any): string =>
   developer.seo?.title?.trim() ||
-  `${developer.name} | Brickfi 360 Report for Smarter Property Decisions`;
+  `${developer.name} | Assess Builder Credibility with Brickfi AI`;
 
 const descriptionOf = (developer: any, slug: string): string =>
   developer.seo?.description?.trim() || descriptionFor(slug);
