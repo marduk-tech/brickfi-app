@@ -142,7 +142,7 @@ export default function Brick360PublicClient({
             icon={<LockOutlined></LockOutlined>}
             style={{ boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)" }}
           >
-            Open Full Report
+            Open Map Details
           </Button>
         </Link>
       </Flex>
