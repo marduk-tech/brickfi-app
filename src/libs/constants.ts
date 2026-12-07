@@ -396,7 +396,7 @@ export const Brick360DataPoints = {
   },
   financials: {
     noDataPlaceholder:
-      "Insufficient data is available to assess the financial metrics for this project.",
+      "The pricing assessment has not been completed for this project. Please check back in sometime.",
     pricePoint: {
       label: "Price Point",
       prompts: ["Projects priced higher", "Price vs distance"],
