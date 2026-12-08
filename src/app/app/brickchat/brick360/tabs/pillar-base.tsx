@@ -23,6 +23,48 @@ import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import { LvnzyProject } from "@/types/LvnzyProject";
 import { ISurroundingElement } from "@/types/Project";
 import ReferredLocationChips from "../../referred-location-chips";
+import type { IconType } from "react-icons";
+import {
+  LuAward,
+  LuBus,
+  LuCircleDot,
+  LuClock,
+  LuDraftingCompass,
+  LuDumbbell,
+  LuIndianRupee,
+  LuKeyRound,
+  LuLandPlot,
+  LuLayoutGrid,
+  LuMessageSquareWarning,
+  LuSchool,
+  LuShoppingCart,
+  LuTrees,
+  LuTrendingUp,
+} from "react-icons/lu";
+
+// Icon before each sub-criterion chip's label (keys as in
+// Brick360DataPoints). Imported statically - not DynamicReactIcon, which
+// loads after the page and would make the chips shift as icons pop in.
+const SUB_CRITERIA_ICONS: Record<string, IconType> = {
+  // property
+  amenities: LuDumbbell,
+  density: LuLayoutGrid,
+  surroundings: LuTrees,
+  landProfile: LuLandPlot,
+  designAndBuildQuality: LuDraftingCompass,
+  // location
+  schoolsOffices: LuSchool,
+  conveniences: LuShoppingCart,
+  transport: LuBus,
+  // developer
+  experience: LuAward,
+  timeCommitment: LuClock,
+  customerSatisfaction: LuMessageSquareWarning,
+  // financials
+  pricePoint: LuIndianRupee,
+  rentalIncome: LuKeyRound,
+  growthPotential: LuTrendingUp,
+};
 
 // Shared logic behind every per-pillar tab (location-pillar.tsx,
 // developer-pillar.tsx, property-pillar.tsx, financials-pillar.tsx) - split
@@ -91,6 +133,10 @@ export interface PillarProps {
   onMapConfigChange?: (config: PillarMapConfig | null) => void;
   /** Opens brick360-inline's media gallery modal, optionally on a tag. */
   onOpenGallery?: (tag?: string) => void;
+  /** Public report only: where locked extras (e.g. the corridor price
+   *  distribution chart) send the reader - the full report in brickchat.
+   *  Unset in brickchat itself, where nothing is locked. */
+  fullReportHref?: string;
 }
 
 interface PillarBaseProps extends PillarProps {
@@ -443,8 +489,15 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
       },
     };
 
-    const renderDataPointDetail = (dataPointKey: string, dataPoint: any) => {
+    // active = the sub-criterion whose chip is selected. The others render
+    // only their reasoning (no extras, no Q&A), hidden - see below.
+    const renderDataPointDetail = (
+      dataPointKey: string,
+      dataPoint: any,
+      active = true,
+    ) => {
       const isSelected =
+        active &&
         selectedKey === `${categoryKey}::${dataPointKey}` &&
         !!dataPointSelected;
 
@@ -463,7 +516,7 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
             </Typography.Text>
           </Flex> */}
 
-          {renderDataPointExtra?.(dataPointKey)}
+          {active ? renderDataPointExtra?.(dataPointKey) : null}
 
           <Flex
             vertical
@@ -685,16 +738,30 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                             : item[1].rating > 0
                             ? COLORS.textColorDark
                             : COLORS.textColorLight,
-                          fontSize: fs.HEADING_4,
+                          fontSize: fs.HEADING_3,
                           fontWeight: isFilterActive ? 600 : 500,
                           whiteSpace: "nowrap",
                           fontFamily: "inherit",
-                          lineHeight: 1.4,
                         }}
                       >
-                        {capitalize(
-                          (Brick360DataPoints as any)[sc.key][item[0]]["label"],
-                        )}
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                        >
+                          {(() => {
+                            const Icon =
+                              SUB_CRITERIA_ICONS[item[0]] || LuCircleDot;
+                            return <Icon aria-hidden size="1.05em" />;
+                          })()}
+                          {capitalize(
+                            (Brick360DataPoints as any)[sc.key][item[0]][
+                              "label"
+                            ],
+                          )}
+                        </span>
                       </button>
                     );
                   })}
@@ -786,6 +853,19 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                     </Flex>
                   );
                 })()}
+
+                {/* Every other sub-criterion's reasoning, in the HTML but
+                    hidden until its chip is picked. Rendering only the
+                    selected one kept the rest out of the page entirely, so
+                    search engines never saw them (they don't click); content
+                    that's in the HTML but hidden in a tab is still indexed. */}
+                {orderedDataPoints
+                  .filter((item: any) => item[0] !== activeDataPoint[0])
+                  .map((item: any) => (
+                    <div key={item[0]} hidden>
+                      {renderDataPointDetail(item[0], item[1], false)}
+                    </div>
+                  ))}
               </Flex>
             ) : (
               <Flex

@@ -1,4 +1,4 @@
-import { getVerifiedLvnzyProjectSlugs } from "@/queries/lvnzy-projects";
+import { getIndexableLvnzyProjectSlugs } from "@/queries/lvnzy-projects";
 import { getAllGlossaryTerms } from "@/queries/marketing";
 import { getAllDevelopers } from "@/queries/real-estate-developer";
 import { MetadataRoute } from "next";
@@ -126,10 +126,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("Error generating sitemap for glossary articles:", error);
   }
 
-  // public Brick360 reports - only verified ones, the same set the pages
+  // public Brick360 reports - ready or verified, the same set the pages
   // themselves allow indexing for (see isIndexable in brick360/[slug])
   try {
-    const projects = await getVerifiedLvnzyProjectSlugs();
+    const projects = await getIndexableLvnzyProjectSlugs();
     const projectRoutes: MetadataRoute.Sitemap = projects.map(({ slug }) => ({
       url: `${baseUrl}/brick360/${slug}`,
       changeFrequency: "weekly" as const,

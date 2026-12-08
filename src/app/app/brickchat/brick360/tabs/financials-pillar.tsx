@@ -1,7 +1,9 @@
 "use client";
 
-import { Flex, Modal, Typography } from "antd";
+import { LockOutlined } from "@ant-design/icons";
+import { Button, Flex, Modal, Typography } from "antd";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { forwardRef, useState } from "react";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 import { BRICK360_CATEGORY } from "@/libs/constants";
@@ -195,7 +197,14 @@ const RupeeIcon = () => (
   ></DynamicReactIcon>
 );
 
-const FinancialStats = ({ lvnzyProject }: { lvnzyProject?: LvnzyProject }) => {
+const FinancialStats = ({
+  lvnzyProject,
+  fullReportHref,
+}: {
+  lvnzyProject?: LvnzyProject;
+  // public report: the chart is locked behind this link
+  fullReportHref?: string;
+}) => {
   const [chartOpen, setChartOpen] = useState(false);
   const typicalRange = getTypicalPriceRange(lvnzyProject);
 
@@ -247,7 +256,42 @@ const FinancialStats = ({ lvnzyProject }: { lvnzyProject?: LvnzyProject }) => {
         width={760}
         destroyOnHidden
       >
-        <PriceQuartileChart pricingData={corridorPricing(lvnzyProject)} />
+        {fullReportHref ? (
+          // public report: the chart is a blurred teaser, unlocked in the
+          // full report
+          <div style={{ position: "relative" }}>
+            <div
+              aria-hidden
+              style={{
+                filter: "blur(6px)",
+                pointerEvents: "none",
+                userSelect: "none",
+              }}
+            >
+              <PriceQuartileChart pricingData={corridorPricing(lvnzyProject)} />
+            </div>
+            <Flex
+              align="center"
+              justify="center"
+              style={{ position: "absolute", inset: 0 }}
+            >
+              {/* same style as the report's other locked buttons ("View
+                  Full Report", "See Full Timeline") */}
+              <Link href={fullReportHref}>
+                <Button
+                  type="default"
+                  size="small"
+                  icon={<LockOutlined />}
+                  style={{ boxShadow: "0 4px 16px rgba(0, 0, 0, 0.2)" }}
+                >
+                  See Price Distribution
+                </Button>
+              </Link>
+            </Flex>
+          </div>
+        ) : (
+          <PriceQuartileChart pricingData={corridorPricing(lvnzyProject)} />
+        )}
       </Modal>
     </>
   );
@@ -258,7 +302,12 @@ export const FinancialsPillar = forwardRef<any, PillarProps>((props, ref) => (
     {...props}
     ref={ref}
     categoryKey={BRICK360_CATEGORY.financials}
-    header={<FinancialStats lvnzyProject={props.lvnzyProject} />}
+    header={
+      <FinancialStats
+        lvnzyProject={props.lvnzyProject}
+        fullReportHref={props.fullReportHref}
+      />
+    }
     getMapConfig={getMapConfig}
   />
 ));

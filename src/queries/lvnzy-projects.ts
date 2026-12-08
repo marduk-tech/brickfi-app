@@ -98,11 +98,13 @@ export const getLvnzyProjectBySlug = async (
 // Slugs of every project with a verified Brick360 report - the ones the
 // public /brick360/[slug] pages index (see sitemap.ts). Server only: uses
 // the sitemap key.
-export const getVerifiedLvnzyProjectSlugs = async (): Promise<
+// Projects whose public /brick360/<slug> page is indexable - report ready
+// or verified (see isIndexable in app/brick360/[slug]/page.tsx).
+export const getIndexableLvnzyProjectSlugs = async (): Promise<
   { slug: string }[]
 > => {
   const res = await fetch(
-    `${baseApiUrl}lvnzy-projects?onlyVerifiedReports=true`,
+    `${baseApiUrl}lvnzy-projects?onlyIndexableReports=true`,
     {
       cache: "no-store",
       headers: {
@@ -112,7 +114,7 @@ export const getVerifiedLvnzyProjectSlugs = async (): Promise<
     },
   );
   if (!res.ok) {
-    throw new Error(`Failed to fetch verified projects: ${res.status}`);
+    throw new Error(`Failed to fetch indexable projects: ${res.status}`);
   }
   const projects = await res.json();
   return (Array.isArray(projects) ? projects : [])

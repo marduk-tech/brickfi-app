@@ -54,31 +54,74 @@ const coverImageOf = (p: LvnzyProject): string | undefined => {
   return (exterior || images[0])?.image?.url;
 };
 
-// Only projects with a verified report are indexed - the rest still render,
-// but stay out of search until their data is complete.
+// Projects whose report is ready or verified are indexed (and listed in the
+// sitemap - see sitemap.ts); earlier stages still render, but stay out of
+// search until their data is complete.
+const INDEXABLE_STATUSES = ["report-ready", "report-verified"];
 const isIndexable = (p: LvnzyProject): boolean =>
-  p.originalProjectId?.info?.status === "report-verified";
+  INDEXABLE_STATUSES.includes(p.originalProjectId?.info?.status);
 
+// ₹2,96,62,500 -> "₹2.97 Cr", ₹85,00,000 -> "₹85 L"
+const formatPrice = (rupees: number): string =>
+  rupees >= 1e7
+    ? `₹${(rupees / 1e7).toFixed(2).replace(/\.?0+$/, "")} Cr`
+    : `₹${Math.round(rupees / 1e5)} L`;
+
+// "3, 4 BHK villas from ₹2.97 Cr" - from the unit configurations
+const unitSummaryOf = (p: LvnzyProject): string | undefined => {
+  const units: any[] = p.originalProjectId?.info?.unitConfigWithPricing || [];
+  const bhks = [
+    ...new Set(
+      units
+        .map((u) => String(u?.type || u?.config || "").match(/(\d+(?:\.\d+)?)\s*BHK/i)?.[1])
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => Number(a) - Number(b));
+  const kind = (p.meta?.projectUnitTypes || "").trim().toLowerCase();
+  const noun = kind ? (kind.endsWith("s") ? kind : `${kind}s`) : "homes";
+  const prices = units
+    .map((u) => Number(u?.price))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const parts = [
+    bhks.length ? `${bhks.join(", ")} BHK ${noun}` : kind ? noun : null,
+    prices.length ? `from ${formatPrice(Math.min(...prices))}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ") : undefined;
+};
+
+// Title built on what buyers search for a project - its price, RERA and a
+// review - with the locality.
+const buildTitle = (p: LvnzyProject): string => {
+  const name = projectName(p);
+  const locality = localityOf(p);
+  const title = `${name}${locality ? `, ${locality}` : ""}: Price, RERA & Review`;
+  // Google shows ~60 characters - the brand goes only when it still fits
+  return title.length + " | Brickfi".length <= 62 ? `${title} | Brickfi` : title;
+};
+
+// Up to 160 characters, built from the most useful pieces first; pieces
+// that don't fit are dropped whole (never cut mid-word).
 const buildDescription = (p: LvnzyProject): string => {
   const name = projectName(p);
   const developer = developerOf(p).name;
   const locality = localityOf(p);
-  const unitTypes = (p.meta?.projectUnitTypes || "").trim();
-  const intro = [
-    name,
-    developer ? `by ${developer}` : null,
-    locality ? `in ${locality}, Bangalore` : "in Bangalore",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const text = [
-    `${intro}.`,
-    unitTypes ? `${unitTypes}.` : null,
-    "Brick360 report: property, developer, financials and location scores, floorplans and timeline.",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text;
+  const units = unitSummaryOf(p);
+  const where = locality ? `in ${locality}, Bangalore` : "in Bangalore";
+  let text = `${name}${developer ? ` by ${developer}` : ""} ${where}${units ? `: ${units}` : ""}.`;
+  if (text.length > 160) {
+    // without the developer it usually fits
+    text = `${name} ${where}${units ? `: ${units}` : ""}.`;
+  }
+  // the call to action, longest version that still fits
+  const cta = [
+    "Check RERA status, possession date and price analysis with Brickfi's 360° scores before you buy.",
+    "Check RERA status, possession date and price analysis before you buy.",
+    "Check RERA status, possession date and price analysis.",
+    "Check RERA, possession and price before you buy.",
+    "Check RERA, possession and price.",
+  ].find((c) => `${text} ${c}`.length <= 160);
+  if (cta) text = `${text} ${cta}`;
+  return text.length > 160 ? `${text.slice(0, 157).replace(/\s+\S*$/, "")}...` : text;
 };
 
 // an SEO override (admin > Marketing > SEO Optimize) wins over the defaults
@@ -318,10 +361,7 @@ export async function generateMetadata({
   }
 
   const name = projectName(project);
-  const locality = localityOf(project);
-  const title =
-    project.seo?.title?.trim() ||
-    `${name}${locality ? `, ${locality}` : ""} | Brick360 Report - Brickfi`;
+  const title = project.seo?.title?.trim() || buildTitle(project);
   const description = descriptionOf(project);
   const url = `${SITE_URL}/brick360/${project.slug || slug}`;
   const image = coverImageOf(project);

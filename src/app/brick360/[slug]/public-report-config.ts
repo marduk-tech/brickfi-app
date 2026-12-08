@@ -4,7 +4,7 @@
 
 // Brick360 sections shown only as a teaser, with a button to the full
 // report in brickchat
-export const LOCKED_SECTION_KEYS = ["areaConnectivity", "financials"];
+export const LOCKED_SECTION_KEYS: string[] = [];
 
 // true: the locked sections' content is left out of the page entirely - not
 // rendered, and stripped from the project data serialized into the HTML (see

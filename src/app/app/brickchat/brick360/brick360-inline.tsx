@@ -397,6 +397,8 @@ export function Brick360Inline({
             lvnzyProject={lvnzyProject}
             categoryKey={tab.key}
             onMapConfigChange={onMapConfigChange}
+            // public report: locked extras link to the full report
+            fullReportHref={lockedSections?.ctaHref}
           />
         ) : tab.key === UNITS_TAB_KEY ? (
           <FloorplansTab lvnzyProject={lvnzyProject} />

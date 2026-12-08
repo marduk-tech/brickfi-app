@@ -47,10 +47,29 @@ const nextConfig: NextConfig = {
   // search results - kept out of the index (their layout is a client
   // component, so it can't export robots metadata)
   async headers() {
-    return ["/app", "/app/:path*"].map((source) => ({
-      source,
-      headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
-    }));
+    return [
+      ...["/app", "/app/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
+      })),
+      // Public Brick360 reports: the same HTML for every visitor except the
+      // mobile / desktop layout (the root layout reads the user agent), so
+      // Netlify's CDN may cache them - fresh for 10 minutes, then served
+      // stale for up to a day while it re-renders in the background. Each
+      // user agent gets its own copy, so phones and desktops (and Googlebot's
+      // two crawlers) never get each other's layout. Only the CDN caches it -
+      // browsers keep Next's own no-store Cache-Control.
+      {
+        source: "/brick360/:slug",
+        headers: [
+          {
+            key: "Netlify-CDN-Cache-Control",
+            value: "public, durable, s-maxage=600, stale-while-revalidate=86400",
+          },
+          { key: "Netlify-Vary", value: "header=User-Agent|Sec-CH-UA-Mobile" },
+        ],
+      },
+    ];
   },
   // static legal pages in public/docs, served without the .html suffix - for
   // `next dev`; on Netlify the same rewrites are in netlify.toml

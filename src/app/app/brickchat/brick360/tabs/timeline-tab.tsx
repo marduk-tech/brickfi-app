@@ -495,16 +495,22 @@ export const TimelineTab = ({
           count={counts.phases}
           label={counts.phases === 1 ? "RERA phase" : "RERA phases"}
         />
-        <SummaryItem
-          color={COLORS.orangeIdentifier}
-          count={counts.extensions}
-          label={counts.extensions === 1 ? "Extension" : "Extensions"}
-        />
-        <SummaryItem
-          color={COLORS.redIdentifier}
-          count={counts.complaints}
-          label={counts.complaints === 1 ? "Complaint" : "Complaints"}
-        />
+        {/* extensions and complaints only when there are some - phases
+            always show */}
+        {counts.extensions > 0 && (
+          <SummaryItem
+            color={COLORS.orangeIdentifier}
+            count={counts.extensions}
+            label={counts.extensions === 1 ? "Extension" : "Extensions"}
+          />
+        )}
+        {counts.complaints > 0 && (
+          <SummaryItem
+            color={COLORS.redIdentifier}
+            count={counts.complaints}
+            label={counts.complaints === 1 ? "Complaint" : "Complaints"}
+          />
+        )}
       </Flex>
 
       {phases.length > 1 ? (
