@@ -12,7 +12,8 @@ export interface TimelineStep {
   id: string;
   label: string;
   detail?: string;
-  status: "active" | "done";
+  // "failed": the backend gave up on it (step timeout)
+  status: "active" | "done" | "failed";
   startedAt: number;
   endedAt?: number;
 }
@@ -89,6 +90,13 @@ const ChatTimeline = ({ steps, running, totalMs }: ChatTimelineProps) => {
                         style={{ fontSize: 10, color: COLORS.primaryColor }}
                       />
                     }
+                  />
+                ) : step.status === "failed" ? (
+                  <DynamicReactIcon
+                    iconName="IoCloseCircle"
+                    iconSet="io5"
+                    size={14}
+                    color={COLORS.redIdentifier}
                   />
                 ) : (
                   <DynamicReactIcon
