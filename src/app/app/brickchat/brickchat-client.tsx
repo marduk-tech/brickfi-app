@@ -551,6 +551,19 @@ export function BrickChatCore({
   const [mapResultsIndex, setMapResultsIndex] = useState<number | undefined>();
   const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
 
+  // What the map plots: the active results list, else - before any answer
+  // has put a list on the map (or after "New chat" clears it) - the user's
+  // pinned projects, as long as there are only a few of them (a long saved
+  // list would just clutter the map). Drivers for these are fetched below
+  // exactly as for an answer's list.
+  const MAX_PINNED_ON_MAP = 10;
+  const mapProjects =
+    projectResults ??
+    (pinnedProjectResults?.length &&
+    pinnedProjectResults.length < MAX_PINNED_ON_MAP
+      ? pinnedProjectResults
+      : undefined);
+
   // Once projectsList is populated, fetch the deduped neighborhood/
   // connectivity drivers across all of them in one batched call, so the map
   // can plot everything relevant to the current results (tech parks, metro
@@ -559,12 +572,12 @@ export function BrickChatCore({
     () =>
       Array.from(
         new Set(
-          (projectResults || [])
+          (mapProjects || [])
             .map((p) => p.lvnzyProjectId)
             .filter((id): id is string => !!id),
         ),
       ),
-    [projectResults],
+    [mapProjects],
   );
   const { data: projectResultsDrivers } = useFetchLvnzyProjectDrivers(
     resultsLvnzyProjectIds,
@@ -2746,7 +2759,7 @@ export function BrickChatCore({
           }}
         >
           <BrickMapChat
-            projects={projectResults || []}
+            projects={mapProjects || []}
             focusedProjectId={focusedProjectId}
             onSelectProject={handleSelectProject}
             hideAllFilters={hasFocusedReferredLocations}
@@ -2854,7 +2867,7 @@ export function BrickChatCore({
               style={{ position: "absolute", inset: 0, zIndex: 0 }}
             >
               <BrickMapChat
-                projects={projectResults || []}
+                projects={mapProjects || []}
                 focusedProjectId={focusedProjectId}
                 onSelectProject={handleSelectProject}
                 // not tied to showMobileMap: hideAllFilters also disables
