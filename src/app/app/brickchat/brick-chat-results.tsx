@@ -4,7 +4,11 @@ import { ProjectResult } from "@/app/app/brickchat/brickchat-client";
 import { useUser } from "@/hooks/use-user";
 import { useUpdateUserMutation } from "@/hooks/user-hooks";
 import { safeStorage } from "@/libs/browser-utils";
-import { LocalStorageKeys } from "@/libs/constants";
+import {
+  BRICK360_CATEGORY,
+  Brick360CategoryInfo,
+  LocalStorageKeys,
+} from "@/libs/constants";
 import {
   computeProjectStatusFromTimelines,
   PROJECT_STATUS_CONFIG,
@@ -34,8 +38,85 @@ import DynamicReactIcon, {
   IconSetKey,
 } from "../../../components/common/dynamic-react-icon";
 import ProjectImageCarousel from "./project-image-carousel";
+import GradientBar from "@/components/common/grading-bar";
 import styles from "./brick-chat-results.module.css";
 import { useDevice } from "@/hooks/use-device";
+
+// pillar order for the minimal card's 2x2 ratings grid (row by row)
+const SCORE_PILLARS = [
+  BRICK360_CATEGORY.areaConnectivity,
+  BRICK360_CATEGORY.property,
+  BRICK360_CATEGORY.financials,
+  BRICK360_CATEGORY.developer,
+] as const;
+
+// ratings are stored 0-100; shown out of 5 (same scale as GradientBar's
+// badge) to one decimal - "-" for an unrated pillar
+const formatPillarRating = (rating?: number | null) =>
+  rating ? (Math.round(rating / 2) / 10).toFixed(1) : "-";
+
+// 2x2 grid of the project's per-pillar ratings (pillar name, score out of 5)
+// - nothing for an unscored project
+const ScoreRatingsGrid = ({
+  scoreRatings,
+  fontScale = 1,
+  style,
+}: {
+  scoreRatings?: ProjectResult["scoreRatings"];
+  fontScale?: number;
+  style?: React.CSSProperties;
+}) =>
+  scoreRatings ? (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
+        columnGap: 6,
+        rowGap: 2,
+        border: `0px solid ${COLORS.borderColor}`,
+        backgroundColor: COLORS.bgColor,
+        padding: "2px",
+        borderRadius: 3,
+        margin: "0 2px",
+        ...style,
+      }}
+    >
+      {SCORE_PILLARS.map((pillar) => (
+        <Flex key={pillar} align="center" justify="space-between" gap={4}>
+          <Typography.Text
+            style={{
+              fontSize: FONT_SIZE.NOTE * fontScale,
+              color: COLORS.textColorMedium,
+            }}
+            ellipsis
+          >
+            {Brick360CategoryInfo[pillar].title}
+          </Typography.Text>
+          <Flex align="center" gap={3} style={{ flexShrink: 0 }}>
+            <Typography.Text
+              style={{
+                fontSize: FONT_SIZE.SUB_TEXT * fontScale,
+                fontWeight: 500,
+                color: scoreRatings[pillar]
+                  ? COLORS.textColorDark
+                  : COLORS.textColorLight,
+              }}
+            >
+              {formatPillarRating(scoreRatings[pillar])}
+            </Typography.Text>
+            {/* same smiley as each pillar's section title in brick360-inline */}
+            {scoreRatings[pillar] ? (
+              <GradientBar
+                value={scoreRatings[pillar] as number}
+                showSmileyOnly
+                smileySize={Math.round(12 * fontScale)}
+              />
+            ) : null}
+          </Flex>
+        </Flex>
+      ))}
+    </div>
+  ) : null;
 
 interface BrickChatResultsProps {
   results: ProjectResult[];
@@ -195,6 +276,27 @@ const getProjectMetadata = (project: ProjectResult): string => {
   if (project.projectAvgSquareFootPrice && project.sizeBuiltupMin) {
     const price = project.projectAvgSquareFootPrice * project.sizeBuiltupMin;
     parts.push(String(rupeeAmountFormat(price)));
+  }
+
+  return parts.join(" · ");
+};
+
+// "Apartment, Villa · ₹1.2 Cr - 2.5 Cr" - home types
+// plus the total price range across units; either part is left out when the
+// project has no data for it ("" when neither)
+const getHomeTypeAndPrice = (project: ProjectResult): string => {
+  const parts: string[] = [];
+
+  const homeTypes = (project.projectHomeTypes || [])
+    .filter(Boolean)
+    .map((t) => capitalize(t));
+  if (homeTypes.length) parts.push(homeTypes.join(", "));
+
+  const { projectPriceMin: min, projectPriceMax: max } = project;
+  if (min && max && min !== max) {
+    parts.push(`₹${rupeeAmountFormat(min)} - ${rupeeAmountFormat(max)}`);
+  } else if (min || max) {
+    parts.push(`₹${rupeeAmountFormat((min || max) as number)}`);
   }
 
   return parts.join(" · ");
@@ -408,11 +510,11 @@ export default function BrickChatResults({
         {contextHolder}
         {modalContextHolder}
         {orderedResults.map((project) => (
-          <Flex key={project.projectId} style={{ width: 175 }}>
+          <Flex key={project.projectId} style={{ width: 208 }}>
             <Card
               hoverable
               style={{
-                width: 150,
+                width: 200,
                 borderRadius: 12,
                 overflow: "hidden",
                 margin: "8px 0",
@@ -500,6 +602,23 @@ export default function BrickChatResults({
                     {project.projectName}
                   </Typography.Text>
                 </Tooltip>
+                {getHomeTypeAndPrice(project) ? (
+                  <Typography.Text
+                    style={{
+                      fontSize: FONT_SIZE.SUB_TEXT,
+                      color: COLORS.textColorMedium,
+                      padding: "0 4px 4px",
+                      marginTop: -4,
+                    }}
+                    ellipsis={{ tooltip: getHomeTypeAndPrice(project) }}
+                  >
+                    {getHomeTypeAndPrice(project)}
+                  </Typography.Text>
+                ) : null}
+                <ScoreRatingsGrid
+                  scoreRatings={project.scoreRatings}
+                  style={{ padding: "0 6px 2px" }}
+                />
                 <Flex align="flex-start" gap={0} style={{ padding: "4px 8px" }}>
                   {onSelectProject && (
                     <Flex
@@ -582,12 +701,17 @@ export default function BrickChatResults({
     >
       {contextHolder}
       {modalContextHolder}
-      {orderResults(results, skipSort).map((project) => (
-        <Flex style={{ width: isMobile ? 300 : 225 }}>
+      {orderResults(results, skipSort).map((project) => {
+        // no one-liner in a list of 3+ projects: the ratings grid is hidden
+        // too (see below), so the card shrinks to a narrow 175px
+        const compactCard =
+          (skipOneLiner || !project.oneLiner) && results.length > 2;
+        return (
+        <Flex style={{ width: compactCard ? 175 : isMobile ? 300 : 225 }}>
           <Card
             hoverable
             style={{
-              width: isMobile ? 250 : 225,
+              width: compactCard ? 175 : isMobile ? 250 : 225,
               borderRadius: 12,
               // column so the body fills the card - the row stretches every
               // card to the tallest one, and the action row below is pinned
@@ -691,18 +815,31 @@ export default function BrickChatResults({
               >
                 {project.projectName}
               </Typography.Text>
-              {/* {getProjectMetadata(project) && (
+              {/* home type + price range - only when there's no one-liner
+                  below to fill the space (same line as the minimal card) */}
+              {(skipOneLiner || !project.oneLiner) &&
+              getHomeTypeAndPrice(project) ? (
                 <Typography.Text
                   style={{
-                    fontSize: FONT_SIZE.SUB_TEXT,
-                    color: COLORS.textColorLight,
-                    marginTop: -4,
+                    fontSize: FONT_SIZE.SUB_TEXT * (isMobile ? 1.15 : 1),
+                    color: COLORS.textColorMedium,
+                    marginBottom: 8,
                   }}
-                  ellipsis={{ tooltip: getProjectMetadata(project) }}
+                  ellipsis={{ tooltip: getHomeTypeAndPrice(project) }}
                 >
-                  {getProjectMetadata(project)}
+                  {getHomeTypeAndPrice(project)}
                 </Typography.Text>
-              )} */}
+              ) : null}
+              {/* pillar ratings - same as the minimal (pinned) card, and
+                  likewise only in place of the one-liner; only for short
+                  lists (up to 2 projects), where there's room to compare */}
+              {(skipOneLiner || !project.oneLiner) && !compactCard ? (
+                <ScoreRatingsGrid
+                  scoreRatings={project.scoreRatings}
+                  fontScale={isMobile ? 1.15 : 1}
+                  style={{ marginBottom: 8 }}
+                />
+              ) : null}
 
               {!skipOneLiner && project.oneLiner && (
                 <Typography.Paragraph
@@ -853,7 +990,8 @@ export default function BrickChatResults({
             </Flex>
           </Card>
         </Flex>
-      ))}
+        );
+      })}
     </Flex>
   );
 }

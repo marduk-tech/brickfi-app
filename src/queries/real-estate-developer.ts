@@ -101,10 +101,14 @@ export const getAllDevelopersQuery = () => ({
 export const getAllDevelopers = async (params?: {
   keyword?: string;
   limit?: number;
+  // "list": only name, slug, info.oneLiner and dates, for developers with a
+  // page - the full records are many MB (see the services controller)
+  view?: "list";
 }) => {
   const searchParams = new URLSearchParams();
   if (params?.keyword) searchParams.append("keyword", params.keyword);
   if (params?.limit) searchParams.append("limit", params.limit.toString());
+  if (params?.view) searchParams.append("view", params.view);
 
   const url = `${baseApiUrl}real-estate-developer${
     searchParams.toString() ? "?" + searchParams.toString() : ""

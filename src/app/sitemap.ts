@@ -92,7 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Add developer pages with slug URLs
   try {
-    const developers = await getAllDevelopers();
+    const developers = await getAllDevelopers({ view: "list" });
     const developerRoutes: MetadataRoute.Sitemap = developers
       .filter((dev: any) => dev.slug && dev.info && dev.info.oneLiner)
       .map((dev: any) => ({

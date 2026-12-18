@@ -41,10 +41,6 @@ export const LocalStorageKeys = {
   user: "user",
   tour: "tour",
   utmHistory: "utm_history",
-  // set once the saved-projects strip in brickchat has been shown open on
-  // a first visit - it starts collapsed on every visit after that
-  pinnedProjectsSeen: "pinned_projects_seen",
-
   brickchatGuest: "brickchat_guest",
   // { userId, dismissCount, nextAt } - when brickchat may next ask a user
   // with no name/email to fill in their details

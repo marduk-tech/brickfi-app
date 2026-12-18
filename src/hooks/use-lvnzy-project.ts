@@ -42,8 +42,10 @@ export const useFetchLvnzyProjectBySlug = (slug: string, enabled = true) => {
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     enabled: enabled && !!slug,
-    staleTime: 60000,
-    gcTime: 300000,
+    // a report changes rarely - keep it fresh long enough that reopening a
+    // project (or one prefetched earlier) doesn't refetch ~2 MB
+    staleTime: 15 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
   });
 };
 

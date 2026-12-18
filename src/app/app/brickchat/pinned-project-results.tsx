@@ -7,9 +7,7 @@ import {
 } from "@ant-design/icons";
 import { Badge, Collapse, Flex, Typography } from "antd";
 import { useEffect, useState } from "react";
-import { safeStorage } from "@/libs/browser-utils";
 import { Loader } from "@/components/common/loader";
-import { LocalStorageKeys } from "@/libs/constants";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import BrickChatResults from "./brick-chat-results";
 import { ProjectResult } from "./brickchat-client";
@@ -19,8 +17,6 @@ const PINNED_KEY = "pinned-projects";
 
 interface PinnedProjectResultsProps {
   results: ProjectResult[];
-  description?: string;
-  hasChatStarted: boolean;
   isLoading?: boolean;
   onLocateProject?: (projectId: string) => void;
   onSelectProject?: (project: ProjectResult) => void;
@@ -28,6 +24,9 @@ interface PinnedProjectResultsProps {
   // collapse whenever a project gets selected (e.g. on mobile, where the
   // open strip would push the selected project's details out of view)
   collapseOnSelect?: boolean;
+  // collapses the strip each time this changes to a new non-zero value
+  // (brickchat-client bumps it on every "New chat")
+  collapseSignal?: number;
 }
 
 // Always-visible strip of the seeded/default project set (e.g. a user's
@@ -37,25 +36,22 @@ interface PinnedProjectResultsProps {
 // chat, not just before the first message.
 export default function PinnedProjectResults({
   results,
-  description,
-  hasChatStarted,
   isLoading,
   onLocateProject,
   onSelectProject,
   selectedProjectId,
   collapseOnSelect,
+  collapseSignal,
 }: PinnedProjectResultsProps) {
-  // Open by default only on the very first visit ever (remembered in
-  // localStorage), collapsed on every visit, new chat or thread switch after
-  // that - the user can still toggle it. Starts collapsed and opens after
-  // mount, since localStorage isn't readable during server rendering.
-  const [expanded, setExpanded] = useState(false);
+  // Open whenever the page is opened - collapsed only by the user, by
+  // selecting a project (collapseOnSelect) or by "New chat" (collapseSignal)
+  const [expanded, setExpanded] = useState(true);
 
+  // bumped by the parent on every "New chat" - 0 on page load, so the
+  // initial open state is left alone
   useEffect(() => {
-    if (safeStorage.getItem(LocalStorageKeys.pinnedProjectsSeen)) return;
-    safeStorage.setItem(LocalStorageKeys.pinnedProjectsSeen, "true");
-    setExpanded(true);
-  }, []);
+    if (collapseSignal) setExpanded(false);
+  }, [collapseSignal]);
 
   // keyed on the selected id (not a boolean) so picking a different project
   // collapses it again even if the user re-opened it in between
@@ -89,34 +85,9 @@ export default function PinnedProjectResults({
         zIndex: 2,
         backgroundColor: "white",
         paddingBottom: 12,
-        marginTop:16
+        marginTop:4
       }}
     >
-      {description && !hasChatStarted ? (
-        <Flex vertical>
-          <Typography.Text
-            style={{
-              color: "white",
-              fontSize: FONT_SIZE.HEADING_3,
-              backgroundColor: COLORS.textColorDark,
-              borderRadius: 16,
-              padding: "8px 16px",
-            }}
-          >
-            {description}
-          </Typography.Text>
-          <Typography.Text
-            style={{
-              fontSize: FONT_SIZE.PARA,
-              color: COLORS.textColorLight,
-              marginLeft: 8,
-              marginTop: 16,
-            }}
-          >
-            Curated by your Brickfi Advisor
-          </Typography.Text>
-        </Flex>
-      ) : null}
       <Collapse
         ghost
         className={styles.collapse}
@@ -139,7 +110,7 @@ export default function PinnedProjectResults({
             }}
           >
             <CaretRightOutlined
-              style={{ color: "white", fontSize: FONT_SIZE.SUB_TEXT }}
+              style={{ color: "white", fontSize: FONT_SIZE.PARA }}
               rotate={isActive ? 90 : 0}
             />
           </Flex>

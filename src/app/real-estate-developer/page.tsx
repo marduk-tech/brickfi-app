@@ -37,10 +37,11 @@ export const metadata: Metadata = {
   },
 };
 
-// The API returns each developer's full record (scores, reasoning,
-// projects...) - ~8.8 MB for the whole list. The page only shows name,
-// slug and one-liner, so only those are sent to the browser; and only
-// developers that have a page (a slug) and a one-liner, as the list shows.
+// view=list has the API send only name, slug, one-liner and dates, for
+// developers with a page - the full records (scores, generated details,
+// projects...) are many MB and crashed this page's server function. Mapped
+// again here so only those fields reach the browser, and so the filter
+// still holds against an API without view=list.
 const toListed = (raw: any[]): Developer[] =>
   (Array.isArray(raw) ? raw : [])
     .filter((d) => d?.slug && d?.info?.oneLiner)
@@ -92,7 +93,7 @@ const buildJsonLd = (developers: Developer[]) => ({
 export default async function RealEstateDevelopersPage() {
   let developers: Developer[];
   try {
-    developers = toListed(await getAllDevelopers());
+    developers = toListed(await getAllDevelopers({ view: "list" }));
   } catch {
     throw new CustomError({
       status: 500,

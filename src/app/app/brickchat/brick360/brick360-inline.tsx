@@ -4,7 +4,7 @@ import { useBrick360FontSize } from "./use-font-size";
 import { LockOutlined } from "@ant-design/icons";
 import { Button, Flex, Modal, Skeleton, Typography } from "antd";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useFetchLvnzyProjectBySlug } from "@/hooks/use-lvnzy-project";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 
@@ -112,6 +112,137 @@ interface Brick360InlineProps {
 
 // How much of a locked section shows under the blur
 const LOCKED_SECTION_HEIGHT = 360;
+
+// Outer box of the view - shared with Brick360InlinePlaceholder below so the
+// placeholder sits exactly where the report will
+const containerStyle = (isClosing = false): CSSProperties => ({
+  margin: "auto",
+  // clip, not hidden: overflow hidden would make this box a scroll
+  // container and break the sticky tab bar below
+  overflowX: "clip",
+  width: "100%",
+  border: `1.5px solid ${COLORS.LANDING.MEDIUM_PINK}`,
+  backgroundColor: "#f9f8f5",
+  borderRadius: 12,
+  padding: "8px 4px",
+  opacity: isClosing ? 0 : 1,
+  transition: `opacity ${CLOSE_FADE_MS}ms ease`,
+  position: "relative",
+  minHeight: 500,
+});
+
+const CloseButton = ({ onClick }: { onClick: () => void }) => (
+  <Flex justify="flex-end" style={{ position: "absolute", right: 0, top: 0 }}>
+    <Button
+      type="text"
+      icon={
+        <DynamicReactIcon
+          iconName="IoCloseCircle"
+          iconSet="io5"
+          size={24}
+          color={COLORS.textColorMedium}
+        ></DynamicReactIcon>
+      }
+      onClick={onClick}
+    />
+  </Flex>
+);
+
+// What brickchat shows while a project's full report is still loading:
+// the bits the project card already has (images, name, one-liner) laid out
+// where the report puts them, with skeletons for the rest - instead of a
+// generic loader.
+export function Brick360InlinePlaceholder({
+  projectName,
+  oneLiner,
+  images = [],
+  onClose,
+}: {
+  projectName?: string;
+  oneLiner?: string;
+  images?: string[];
+  onClose?: () => void;
+}) {
+  const previewImages = images.filter(Boolean).slice(0, 10);
+  return (
+    <Flex vertical style={containerStyle()} aria-busy>
+      {onClose ? <CloseButton onClick={onClose} /> : null}
+      <div
+        style={{
+          margin: onClose ? "36px 0 16px 0" : "0 0 16px 0",
+          padding: "0 8px",
+        }}
+      >
+        <Flex
+          gap={8}
+          style={{
+            width: "100%",
+            height: 150,
+            overflowX: "hidden",
+          }}
+        >
+          {previewImages.length ? (
+            previewImages.map((url, i) => (
+              <img
+                key={url + i}
+                src={url}
+                alt={projectName || "project media"}
+                loading={i === 0 ? "eager" : "lazy"}
+                decoding="async"
+                style={{
+                  height: "100%",
+                  width: "auto",
+                  flexShrink: 0,
+                  borderRadius: 8,
+                  border: `1px solid ${COLORS.borderColorMedium}`,
+                }}
+              />
+            ))
+          ) : (
+            <Skeleton.Image active style={{ width: 220, height: 150 }} />
+          )}
+        </Flex>
+      </div>
+      {/* same as ProjectHeader's title */}
+      <Flex vertical gap={8} style={{ padding: "0 8px" }}>
+        {projectName ? (
+          <Typography.Title
+            level={1}
+            style={{
+              margin: 0,
+              lineHeight: "100%",
+              fontSize: FONT_SIZE.HEADING_2 * 1.15,
+              fontWeight: 500,
+            }}
+          >
+            {projectName}
+          </Typography.Title>
+        ) : (
+          <Skeleton.Input active size="small" style={{ width: 240 }} />
+        )}
+        {oneLiner ? (
+          <Typography.Text style={{ color: COLORS.textColorMedium }}>
+            {oneLiner}
+          </Typography.Text>
+        ) : null}
+        <Skeleton active title={false} paragraph={{ rows: 2 }} />
+      </Flex>
+      {/* tab bar */}
+      <Flex gap={16} style={{ padding: "0 8px", margin: "16px 0", overflow: "hidden" }}>
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Flex key={i} vertical align="center" gap={6}>
+            <Skeleton.Avatar active shape="square" size={36} />
+            <Skeleton.Button active size="small" style={{ width: 72 }} />
+          </Flex>
+        ))}
+      </Flex>
+      <Flex vertical gap={24} style={{ padding: "0 8px" }}>
+        <Skeleton active paragraph={{ rows: 4 }} />
+        <Skeleton active paragraph={{ rows: 3 }} />
+      </Flex>
+    </Flex>
+  );
+}
 
 // Inline, brickchat-embedded variant of Brick360v2 (see
 // components/brick-360/brick360-v2.tsx) - same tabs/data, two differences:
@@ -458,43 +589,8 @@ export function Brick360Inline({
     .slice(0, 10);
 
   return (
-    <Flex
-      vertical
-      style={{
-        margin: "auto",
-        // clip, not hidden: overflow hidden would make this box a scroll
-        // container and break the sticky tab bar below
-        overflowX: "clip",
-        width: "100%",
-        border: `1.5px solid ${COLORS.LANDING.MEDIUM_PINK}`,
-        backgroundColor:"#f9f8f5",
-        borderRadius: 12,
-        padding: isMobile ? "8px 4px" : "8px 4px",
-        opacity: isClosing ? 0 : 1,
-        transition: `opacity ${CLOSE_FADE_MS}ms ease`,
-        position: "relative",
-        minHeight: 500
-      }}
-    >
-      {onClose ? (
-        <Flex
-          justify="flex-end"
-          style={{ position: "absolute", right: 0, top: 0 }}
-        >
-          <Button
-            type="text"
-            icon={
-              <DynamicReactIcon
-                iconName="IoCloseCircle"
-                iconSet="io5"
-                size={24}
-                color={COLORS.textColorMedium}
-              ></DynamicReactIcon>
-            }
-            onClick={handleClose}
-          />
-        </Flex>
-      ) : null}
+    <Flex vertical style={containerStyle(isClosing)}>
+      {onClose ? <CloseButton onClick={handleClose} /> : null}
    {previewImages.length ? (
         <div
           style={{

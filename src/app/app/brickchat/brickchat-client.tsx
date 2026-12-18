@@ -57,7 +57,10 @@ import remarkGfm from "remark-gfm";
 import { v4 as uuidV4 } from "uuid";
 import styles from "./brick-chat-results.module.css";
 import { BrickMapChat } from "./brick-map-chat";
-import { Brick360Inline } from "./brick360/brick360-inline";
+import {
+  Brick360Inline,
+  Brick360InlinePlaceholder,
+} from "./brick360/brick360-inline";
 import { PillarMapConfig } from "./brick360/tabs";
 import BookmarkThreadButton from "./bookmark-thread-button";
 import BrickchatFeedback from "./brickchat-feedback";
@@ -85,6 +88,14 @@ import {
   useThreadTickets,
 } from "./offerings";
 
+// Shown under the advisor's collection description - questions about the
+// curated (pinned) projects, which are sent with every turn
+const COLLECTION_QUERIES = [
+  "Compare all these in terms of square foot price?",
+  "Which of these are most premium?",
+  "Which are closer to metro?",
+];
+
 export interface ProjectResult {
   projectId: string;
   projectName: string;
@@ -96,6 +107,9 @@ export interface ProjectResult {
   lvnzyProjectId?: string;
   projectUnitTypes?: Array<number>;
   projectAvgSquareFootPrice?: number;
+  /** cheapest / priciest unit's total price, across the project's units */
+  projectPriceMin?: number | null;
+  projectPriceMax?: number | null;
   projectCorridor?: string;
   projectMicroPocket?: string;
   projectTimelines?: ProjectPhaseTimeline[];
@@ -107,6 +121,16 @@ export interface ProjectResult {
     lat: number;
     lng: number;
   };
+  // per-primary-pillar average of its sub-pillar ratings (0-100, same scale
+  // GradientBar takes) - see buildScoreRatings in the backend's
+  // project-display-cache.service.js. null when the project isn't scored;
+  // a single pillar is null when none of its sub-pillars are rated.
+  scoreRatings?: {
+    areaConnectivity: number | null;
+    property: number | null;
+    financials: number | null;
+    developer: number | null;
+  } | null;
 }
 
 interface ExploreImageItem {
@@ -455,11 +479,16 @@ export function BrickChatCore({
   // guest is looking at someone's shared thread - follow-ups need a login
   const [sharedGuestPreview, setSharedGuestPreview] = useState(false);
   // set when the open thread is archived (read-only)
-  const [archivedThreadId, setArchivedThreadId] = useState<string | null>(
-    null,
-  );
+  const [archivedThreadId, setArchivedThreadId] = useState<string | null>(null);
 
   const isGuest = !user?._id && !hasStoredUser();
+  // ?asksignin=true: sign-in is required before anything can be asked - the
+  // login dialog opens right away (once a stored user, if any, has finished
+  // loading) and can't be dismissed, and every query path is blocked until
+  // the user signs in
+  const askSignIn =
+    searchParams.get("asksignin")?.trim().toLowerCase() === "true";
+  const signInRequired = askSignIn && !user?._id;
   // admin-only tools: the thread links button and per-answer feedback
   const isAdmin = user?.role === "admin";
 
@@ -498,7 +527,10 @@ export function BrickChatCore({
     if (!searchForm) return;
     const place = () =>
       setMapButtonBottom(
-        Math.max(16, window.innerHeight - searchForm.getBoundingClientRect().top + 12),
+        Math.max(
+          16,
+          window.innerHeight - searchForm.getBoundingClientRect().top + 12,
+        ),
       );
     place();
     const observer = new ResizeObserver(place);
@@ -637,8 +669,8 @@ export function BrickChatCore({
   const mapDisplayDrivers = !hasFocusedReferredLocations
     ? projectResultsDrivers
     : focusedDriverIds.length
-      ? focusedDrivers
-      : undefined;
+    ? focusedDrivers
+    : undefined;
 
   // Set by the "project-details" button on a project card (see
   // brick-chat-results.tsx) - swaps the chat panel for Brick360Inline and
@@ -851,7 +883,7 @@ export function BrickChatCore({
     !!archivedThreadId &&
     archivedThreadId === (activeThreadId || selectedThreadId);
 
-  const showWelcome =
+  const isIdle =
     !selectedThreadId &&
     !activeThreadId &&
     !chatHistory.length &&
@@ -859,6 +891,23 @@ export function BrickChatCore({
     !chatLoading &&
     !selectedProject &&
     !projectRefPending;
+
+  // Landing content (the advisor's collection description, else the generic
+  // welcome) is shown every time the page is opened, but only for the chat
+  // it opened with - once "New chat" is clicked (see handleNewChat), fresh
+  // chats start blank and the pinned projects strip collapses. A count, not
+  // a boolean, so every "New chat" click collapses the strip again.
+  const [newChatCount, setNewChatCount] = useState(0);
+  const newChatStarted = newChatCount > 0;
+  const showLanding = isIdle && !newChatStarted;
+  // the first saved collection's description, curated by the user's Brickfi
+  // advisor from admin (markdown) - replaces the welcome content when set
+  const collectionIntro = showLanding
+    ? pinnedProjectsDescription?.trim() || undefined
+    : undefined;
+  // held back while the user loads, so it doesn't flash before the
+  // collection description replaces it
+  const showWelcome = showLanding && !collectionIntro && !userLoading;
 
   // Fill the search box with initialQuestion once, only when landing fresh (no
   // thread selected/active/loading and no history yet).
@@ -1159,6 +1208,11 @@ export function BrickChatCore({
 
     if (claimingGuestThread || isArchivedThread) return;
 
+    if (signInRequired) {
+      openLoginPrompt();
+      return;
+    }
+
     if (!user?._id && !isGuest) {
       messageApi.info("Loading your account, please try again in a moment.");
       return;
@@ -1288,7 +1342,7 @@ export function BrickChatCore({
             status: incoming.status,
             endedAt:
               incoming.status === "done"
-                ? (stepList[i].endedAt ?? Date.now())
+                ? stepList[i].endedAt ?? Date.now()
                 : stepList[i].endedAt,
           };
         }
@@ -1308,7 +1362,11 @@ export function BrickChatCore({
 
         const completedSteps = stepList.map((s) =>
           s.status === "active"
-            ? { ...s, status: "done" as const, endedAt: s.endedAt ?? Date.now() }
+            ? {
+                ...s,
+                status: "done" as const,
+                endedAt: s.endedAt ?? Date.now(),
+              }
             : s,
         );
         setChatHistory((prev) => [
@@ -1475,6 +1533,7 @@ export function BrickChatCore({
     setProjectResults(undefined);
 
     setSharedGuestPreview(false);
+    setNewChatCount((n) => n + 1);
 
     form.resetFields();
     syncThreadUrl(undefined, { dropParams: ["sharedBy"] });
@@ -1494,7 +1553,9 @@ export function BrickChatCore({
       await shareThread(user._id, threadId);
       // always the standalone chat page, even when shared from an embedded
       // usage - that's the only place a thread can be opened from a link
-      const link = `${window.location.origin}/app/brickchat/${encodeURIComponent(threadId)}?sharedBy=${user._id}`;
+      const link = `${
+        window.location.origin
+      }/app/brickchat/${encodeURIComponent(threadId)}?sharedBy=${user._id}`;
       setShareLink(link);
     } catch (error) {
       console.error("Failed to prepare share link:", error);
@@ -1636,7 +1697,9 @@ export function BrickChatCore({
     const items = (imagesGroups || []).flatMap((group) =>
       group.images.map((image) => ({
         ...image,
-        caption: `${image.caption ? image.caption+", ": ""}${group.projectName}`,
+        caption: `${image.caption ? image.caption + ", " : ""}${
+          group.projectName
+        }`,
       })),
     );
 
@@ -1700,7 +1763,7 @@ export function BrickChatCore({
           borderRadius: 16,
           padding: "4px 12px",
           maxWidth: 575,
-          lineHeight: "130%"
+          lineHeight: "130%",
         }}
       >
         {question}
@@ -1757,7 +1820,6 @@ export function BrickChatCore({
             }}
           >
             <Flex justify="flex-end" style={{ marginBottom: 2 }}>
-             
               {/* hidden until the user query settles, so it doesn't flash
                 for a signed-in user whose profile is still loading */}
               {isGuest && !userLoading && (
@@ -1782,7 +1844,7 @@ export function BrickChatCore({
                   }
                   onClick={openLoginPrompt}
                 >
-                  {showWelcome ? "Sign In": "Sign In To Continue"}
+                  {isIdle ? "Sign In" : "Sign In To Continue"}
                 </Button>
               )}
               {/* signed-in users only (so never alongside Sign In above).
@@ -1815,10 +1877,9 @@ export function BrickChatCore({
                       onClick={() => setActiveOfferingFlow(expertHelpCta)}
                     />
                   </Tooltip>
-                 
                 </Flex>
               )}
-               
+
               <BrickchatFeedback
                 threadId={activeThreadId || selectedThreadId}
                 userId={user?._id}
@@ -1829,29 +1890,29 @@ export function BrickChatCore({
                   userId={user._id}
                 />
               )}
-               {/* guests can't share - handleShare needs a user id */}
+              {/* guests can't share - handleShare needs a user id */}
               {user?._id && (activeThreadId || selectedThreadId) && (
-                  <Tooltip title="Share chat">
-                    <Button
-                      type="text"
-                      style={{
-                        padding: "8px 0",
-                        height: "auto",
-                        width: 32,
-                        lineHeight: 1,
-                      }}
-                      icon={
-                        <DynamicReactIcon
-                          iconName="IoIosShareAlt"
-                          iconSet="io"
-                          color={COLORS.textColorMedium}
-                          size={18}
-                        />
-                      }
-                      onClick={handleShare}
-                    />
-                  </Tooltip>
-                )}
+                <Tooltip title="Share chat">
+                  <Button
+                    type="text"
+                    style={{
+                      padding: "8px 0",
+                      height: "auto",
+                      width: 32,
+                      lineHeight: 1,
+                    }}
+                    icon={
+                      <DynamicReactIcon
+                        iconName="IoIosShareAlt"
+                        iconSet="io"
+                        color={COLORS.textColorMedium}
+                        size={18}
+                      />
+                    }
+                    onClick={handleShare}
+                  />
+                </Tooltip>
+              )}
               {isAdmin && (activeThreadId || selectedThreadId) && (
                 <ThreadLinksButton
                   threadId={(activeThreadId || selectedThreadId) as string}
@@ -1882,7 +1943,12 @@ export function BrickChatCore({
               <Flex
                 align="center"
                 gap={8}
-                style={{ marginBottom: 24, marginTop: 24, paddingTop: 16, borderTop: `1px solid ${COLORS.borderColor}` }}
+                style={{
+                  marginBottom: 24,
+                  marginTop: 24,
+                  paddingTop: 16,
+                  borderTop: `1px solid ${COLORS.borderColor}`,
+                }}
                 vertical
               >
                 <Typography.Text
@@ -1893,68 +1959,75 @@ export function BrickChatCore({
                 >
                   This conversation is archived and can no longer be continued.
                 </Typography.Text>
-                <Button size="small" onClick={handleNewChat} style={{fontSize: FONT_SIZE.HEADING_4}}>
+                <Button
+                  size="small"
+                  onClick={handleNewChat}
+                  style={{ fontSize: FONT_SIZE.HEADING_4 }}
+                >
                   Start a New Chat
                 </Button>
               </Flex>
-            ) : <div style={{ position: "relative" }}>
-              <Form.Item name="question" style={{ marginBottom: 0 }}>
-                <Input.TextArea
-                  placeholder={
-                    isArchivedThread
-                      ? "Start a new chat to ask more"
-                      : selectedProject && selectedLvnzyProject
+            ) : (
+              <div style={{ position: "relative" }}>
+                <Form.Item name="question" style={{ marginBottom: 0 }}>
+                  <Input.TextArea
+                    placeholder={
+                      isArchivedThread
+                        ? "Start a new chat to ask more"
+                        : selectedProject && selectedLvnzyProject
                         ? "Ask anything about this project or compare it with others."
                         : "Enter what you are looking for"
-                  }
-                  autoSize={{ minRows: 1, maxRows: 2 }}
+                    }
+                    autoSize={{ minRows: 1, maxRows: 2 }}
+                    disabled={
+                      signInRequired ||
+                      chatLoading ||
+                      threadyHistoryLoading ||
+                      claimingGuestThread ||
+                      isArchivedThread
+                    }
+                    style={{
+                      boxShadow: "0 0 8px rgba(41, 181, 232, 0.3)",
+                      // 50px tall on one row, with room for the send button
+                      padding: "12px 48px 12px 16px",
+                      lineHeight: "24px",
+                      resize: "none",
+                      backgroundColor: "white",
+                      border: "1px solid",
+                      borderColor: COLORS.borderColorMedium,
+                      borderRadius: 16,
+                      fontSize: FONT_SIZE.HEADING_4,
+                    }}
+                    // Enter sends, Shift+Enter starts a new line
+                    onPressEnter={(e) => {
+                      if (e.shiftKey) return;
+                      e.preventDefault();
+                      form.submit();
+                    }}
+                  />
+                </Form.Item>
+                <Button
+                  type="text"
+                  htmlType="submit"
+                  icon={<BiSend size={20} />}
                   disabled={
+                    signInRequired ||
                     chatLoading ||
                     threadyHistoryLoading ||
                     claimingGuestThread ||
-                    isArchivedThread
+                    isArchivedThread ||
+                    !questionValue?.trim().length
                   }
                   style={{
-                    boxShadow: "0 0 8px rgba(41, 181, 232, 0.3)",
-                    // 50px tall on one row, with room for the send button
-                    padding: "12px 48px 12px 16px",
-                    lineHeight: "24px",
-                    resize: "none",
-                    backgroundColor: "white",
-                    border: "1px solid",
-                    borderColor: COLORS.borderColorMedium,
-                    borderRadius: 16,
-                    fontSize: FONT_SIZE.HEADING_4,
-                  }}
-                  // Enter sends, Shift+Enter starts a new line
-                  onPressEnter={(e) => {
-                    if (e.shiftKey) return;
-                    e.preventDefault();
-                    form.submit();
+                    position: "absolute",
+                    right: 0,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: COLORS.primaryColor,
                   }}
                 />
-              </Form.Item>
-              <Button
-                type="text"
-                htmlType="submit"
-                icon={<BiSend size={20} />}
-                disabled={
-                  chatLoading ||
-                  threadyHistoryLoading ||
-                  claimingGuestThread ||
-                  isArchivedThread ||
-                  (!questionValue?.trim().length) 
-                }
-                style={{
-                  position: "absolute",
-                  right: 0,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: COLORS.primaryColor,
-                }}
-              />
-            </div>}
-            
+              </div>
+            )}
           </Form>
         ) : null}
         <Flex
@@ -1974,24 +2047,86 @@ export function BrickChatCore({
           {user?._id && (
             <PinnedProjectResults
               results={pinnedProjectResults || []}
-              description={pinnedProjectsDescription}
-              hasChatStarted={!!chatHistory.length}
               isLoading={pinnedProjectsLoading}
               onLocateProject={handleLocateProject}
               onSelectProject={handleSelectProject}
               selectedProjectId={selectedProject?.projectId}
               collapseOnSelect={true}
+              collapseSignal={newChatCount}
             />
           )}
-          {showWelcome ? (
-            <Flex vertical style={{marginTop:32}}>
+          {collectionIntro ? (
+            <Flex vertical style={{ marginTop: 0 }}>
+              <Typography.Text
+                style={{
+                  fontSize: FONT_SIZE.PARA,
+                  color: COLORS.textColorMedium,
+                }}
+              >
+                💭 A word from your Brickfi Advisor
+              </Typography.Text>
+              <div
+                style={{
+                  backgroundColor: COLORS.bgColor,
+                  borderRadius: 12,
+                  padding: "4px 8px",
+                  marginTop: 8,
+                  border: `1px solid ${COLORS.borderColorMedium}`
+                }}
+              >
+                <Markdown
+                  className="bkchat-summary"
+                  remarkPlugins={[remarkGfm]}
+                >
+                  {collectionIntro}
+                </Markdown>
+              </div>
+              {/* quick questions about the curated (pinned) projects - each
+                  fills the search box and submits, like StaticQueries */}
+              <Typography.Text
+                style={{
+                  fontSize: FONT_SIZE.PARA,
+                  color: COLORS.textColorLight,
+                  marginTop: 24
+                }}
+              >
+                You can ask next
+              </Typography.Text>
+              <Flex wrap gap={8} style={{ marginTop: 16 }}>
+                {COLLECTION_QUERIES.map((query) => (
+                  <Button
+                    key={query}
+                    shape="round"
+                    disabled={chatLoading}
+                    onClick={() => {
+                      form.setFieldsValue({ question: query });
+                      form.submit();
+                    }}
+                    style={{
+                      backgroundColor: COLORS.textColorDark,
+                      borderColor: COLORS.textColorDark,
+                      color: "white",
+                      fontSize: FONT_SIZE.PARA,
+                      // height auto: antd's fixed 32px button height would
+                      // otherwise keep it from shrinking
+                      padding: "2px 8px",
+                      height: "auto",
+                    }}
+                  >
+                    {query}
+                  </Button>
+                ))}
+              </Flex>
+            </Flex>
+          ) : showWelcome ? (
+            <Flex vertical style={{ marginTop: 32 }}>
               <Flex vertical align="center">
                 <Typography.Text
                   style={{
                     marginBottom: 0,
                     fontSize: FONT_SIZE.HEADING_1,
                     fontWeight: 200,
-                    textAlign:"left",
+                    textAlign: "left",
                   }}
                 >
                   Welcome to Brickfi
@@ -2001,22 +2136,26 @@ export function BrickChatCore({
                     marginBottom: 24,
                     fontSize: FONT_SIZE.HEADING_4,
                     color: COLORS.textColorLight,
-                    textAlign:"center",
+                    textAlign: "center",
                     lineHeight: "100%",
-                    maxWidth: isMobile ? "95%": "70%"
+                    maxWidth: isMobile ? "95%" : "70%",
                   }}
                 >
                   What would you like to ask me today ?
                 </Typography.Text>
               </Flex>
 
-              <StaticQueries
-                disabled={chatLoading}
-                onSelect={(query) => {
-                  form.setFieldsValue({ question: query });
-                  form.submit();
-                }}
-              />
+              {/* nothing to click while ?asksignin=true is waiting on a
+                  sign-in - every query is blocked until then */}
+              {!signInRequired && (
+                <StaticQueries
+                  disabled={chatLoading}
+                  onSelect={(query) => {
+                    form.setFieldsValue({ question: query });
+                    form.submit();
+                  }}
+                />
+              )}
 
               <Flex vertical gap={12}>
                 <Flex align="center" justify="space-between">
@@ -2042,63 +2181,68 @@ export function BrickChatCore({
 
           <Flex vertical gap={24} style={{ marginBottom: 24, width: "100%" }}>
             {chatHistory.map((messageItem, index) =>
-              messageItem.answer.offeringTicket ? (
-                // an old "[Submitted: ...]" request record the backend used
-                // to add to the thread - the request now shows as a card
-                // where its offering's buttons were, so this isn't shown
-                null
-              ) : (
-              <Flex key={`${messageItem.question}-${index}`} vertical gap={12}>
-                {/* no question on a message posted outside a turn (ticket
-                  status updates) */}
-                {messageItem.question
-                  ? renderQuestion(messageItem.question)
-                  : null}
-
+              messageItem.answer
+                .offeringTicket ? // an old "[Submitted: ...]" request record the backend used
+              // to add to the thread - the request now shows as a card
+              // where its offering's buttons were, so this isn't shown
+              null : (
                 <Flex
+                  key={`${messageItem.question}-${index}`}
                   vertical
-                  style={{
-                    borderBottom: `${index !== chatHistory.length - 1 ? 1 : 0}px solid ${COLORS.borderColor}`,
-                    paddingBottom: 24,
-                    marginBottom: 16,
-                  }}
+                  gap={12}
                 >
-                  {/* a reply to a request - its card above the answer, with
+                  {/* no question on a message posted outside a turn (ticket
+                  status updates) */}
+                  {messageItem.question
+                    ? renderQuestion(messageItem.question)
+                    : null}
+
+                  <Flex
+                    vertical
+                    style={{
+                      borderBottom: `${
+                        index !== chatHistory.length - 1 ? 1 : 0
+                      }px solid ${COLORS.borderColor}`,
+                      paddingBottom: 24,
+                      marginBottom: 16,
+                    }}
+                  >
+                    {/* a reply to a request - its card above the answer, with
                     the live ticket (status, details) when the thread has it */}
-                  {messageItem.answer.ticketUpdates?.length ? (
-                    <Flex vertical gap={8} style={{ marginBottom: 8 }}>
-                      {messageItem.answer.ticketUpdates.map((update) => {
-                        const liveTicket = threadTickets?.find(
-                          (t) => t.ticketId === update.ticketId,
-                        );
-                        // the user's original request, shown like any question
-                        const ticketQuery = liveTicket?.query?.trim();
-                        return (
-                          <Flex key={update.ticketId} vertical gap={12}>
-                            <OfferingTicketCard
-                              ticket={{
-                                ...update,
-                                status: liveTicket?.status || update.status,
-                              }}
-                              details={liveTicket}
-                            />
-                            {ticketQuery ? renderQuestion(ticketQuery) : null}
-                          </Flex>
-                        );
-                      })}
-                    </Flex>
-                  ) : null}
+                    {messageItem.answer.ticketUpdates?.length ? (
+                      <Flex vertical gap={8} style={{ marginBottom: 8 }}>
+                        {messageItem.answer.ticketUpdates.map((update) => {
+                          const liveTicket = threadTickets?.find(
+                            (t) => t.ticketId === update.ticketId,
+                          );
+                          // the user's original request, shown like any question
+                          const ticketQuery = liveTicket?.query?.trim();
+                          return (
+                            <Flex key={update.ticketId} vertical gap={12}>
+                              <OfferingTicketCard
+                                ticket={{
+                                  ...update,
+                                  status: liveTicket?.status || update.status,
+                                }}
+                                details={liveTicket}
+                              />
+                              {ticketQuery ? renderQuestion(ticketQuery) : null}
+                            </Flex>
+                          );
+                        })}
+                      </Flex>
+                    ) : null}
 
-                  {messageItem.steps?.length ? (
-                    <ChatTimeline
-                      steps={messageItem.steps}
-                      running={false}
-                      totalMs={messageItem.durationMs}
-                    />
-                  ) : null}
+                    {messageItem.steps?.length ? (
+                      <ChatTimeline
+                        steps={messageItem.steps}
+                        running={false}
+                        totalMs={messageItem.durationMs}
+                      />
+                    ) : null}
 
-                  <Flex vertical gap={4} style={{ marginTop: 8 }}>
-                    {/* {!messageItem.answer.directAnswer &&
+                    <Flex vertical gap={4} style={{ marginTop: 8 }}>
+                      {/* {!messageItem.answer.directAnswer &&
                     !!messageItem.answer.projectsList.length ? (
                       <Typography.Text
                         style={{
@@ -2114,129 +2258,135 @@ export function BrickChatCore({
                       </Typography.Text>
                     ) : null} */}
 
-                    {renderImages(messageItem.answer.images)}
-                    
+                      {renderImages(messageItem.answer.images)}
 
-                    {/* earlier turns clamp to 300px behind "See more" so
+                      {/* earlier turns clamp to 300px behind "See more" so
                       the thread stays scannable; the latest turn always
                       shows in full */}
-                    <CollapsibleAnswer
-                      collapsible={index < chatHistory.length - 1}
-                    >
-                      <Markdown
-                        className="bkchat-summary"
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          p: ({ children }) => (
-                            <Typography.Text
-                              style={{
-                                // size comes from .bkchat-summary (globals.scss)
-                                fontSize: "inherit",
-                                fontWeight: 400,
-                                marginBottom: 16,
-                                display: "block",
-                                maxWidth: 850,
-                              }}
-                            >
-                              {children}
-                            </Typography.Text>
-                          ),
-                          a: ({ href, children }) => {
-                            if (!href?.startsWith(LOCATION_REF_HREF_PREFIX)) {
-                              return <a href={href}>{children}</a>;
-                            }
-                            const id = href.slice(
-                              LOCATION_REF_HREF_PREFIX.length,
-                            );
-                            // reuse the chip row's item (same key, so
-                            // selection highlights both); an id the answer
-                            // didn't list is treated as a driver - the chip
-                            // looks up its name, or renders nothing
-                            const item = getReferredLocationItems(
-                              messageItem.answer,
-                            ).find((i) => i.id === id) || {
-                              key: `driver:${id}`,
-                              id,
-                              type: "driver" as const,
-                            };
-                            return (
-                              <ReferredLocationChips
-                                inline
-                                iconOnly
-                                items={[item]}
-                                selectedKeys={focusedReferredLocationKeys}
-                                onToggle={handleToggleReferredLocation}
-                              />
-                            );
-                          },
-                        }}
+                      <CollapsibleAnswer
+                        collapsible={index < chatHistory.length - 1}
                       >
-                        {linkLocationRefs(messageItem.answer.summary)}
-                      </Markdown>
-                    </CollapsibleAnswer>
+                        <Markdown
+                          className="bkchat-summary"
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            p: ({ children }) => (
+                              <Typography.Text
+                                style={{
+                                  // size comes from .bkchat-summary (globals.scss)
+                                  fontSize: "inherit",
+                                  fontWeight: 400,
+                                  marginBottom: 16,
+                                  display: "block",
+                                  maxWidth: 850,
+                                }}
+                              >
+                                {children}
+                              </Typography.Text>
+                            ),
+                            a: ({ href, children }) => {
+                              if (!href?.startsWith(LOCATION_REF_HREF_PREFIX)) {
+                                return <a href={href}>{children}</a>;
+                              }
+                              const id = href.slice(
+                                LOCATION_REF_HREF_PREFIX.length,
+                              );
+                              // reuse the chip row's item (same key, so
+                              // selection highlights both); an id the answer
+                              // didn't list is treated as a driver - the chip
+                              // looks up its name, or renders nothing
+                              const item = getReferredLocationItems(
+                                messageItem.answer,
+                              ).find((i) => i.id === id) || {
+                                key: `driver:${id}`,
+                                id,
+                                type: "driver" as const,
+                              };
+                              return (
+                                <ReferredLocationChips
+                                  inline
+                                  iconOnly
+                                  items={[item]}
+                                  selectedKeys={focusedReferredLocationKeys}
+                                  onToggle={handleToggleReferredLocation}
+                                />
+                              );
+                            },
+                          }}
+                        >
+                          {linkLocationRefs(messageItem.answer.summary)}
+                        </Markdown>
+                      </CollapsibleAnswer>
 
-                       {(() => {
-                      const referredLocationItems = getReferredLocationItems(
-                        messageItem.answer,
-                      );
-                      // "See All Projects" (or the project's name, when
-                      // there's only one) leads the row - plots this answer's
-                      // project list (not a referred location, so handled here
-                      // rather than in getReferredLocationItems)
-                      const projectsList = messageItem.answer.projectsList;
-                      const projectsItem: ReferredLocationChipItem | null =
-                        projectsList?.length
-                          ? {
-                              key: ALL_PROJECTS_CHIP_KEY,
-                              id: ALL_PROJECTS_CHIP_KEY,
-                              type: "project",
-                              name:
-                                (projectsList.length === 1 &&
-                                  projectsList[0].projectName) ||
-                                "See All Projects",
-                              keepLabelCase: true,
-                            }
-                          : null;
-                      const chipItems = projectsItem
-                        ? [projectsItem, ...referredLocationItems]
-                        : referredLocationItems;
-                      if (!chipItems.length) return null;
-                      const hasFocusable = referredLocationItems.some(
-                        (i) => !!i.id,
-                      );
-                      // the map always plots the active list's projects, so
-                      // this stays selected alongside any location chips
-                      // focused on top of it
-                      const projectsSelected = mapResultsIndex === index;
-                      const handleShowAllProjects = () => {
-                        if (isMobile) setShowMobileMap(true);
-                        setMapResultsIndex(index);
-                        // a fresh array reference even when re-selecting the
-                        // same list (e.g. after wandering off to a
-                        // driver/locality focus) - MapCenterer's re-centering
-                        // effect only re-fires when its `projects` dependency
-                        // changes reference, and setting the exact array
-                        // React already holds is a no-op, so re-clicking on
-                        // an already-selected list would otherwise never
-                        // reset the camera back to it.
-                        setProjectResults([...messageItem.answer.projectsList]);
-                      };
-                      return (
-                        <Flex vertical gap={4} style={{ marginBottom: 2 }}>
-                          <Flex align="center" gap={2}>
-                            <Flex gap={4} align="center">
-                              <DynamicReactIcon color={COLORS.textColorMedium} size={12} iconName="FaMapMarkedAlt" iconSet="fa"></DynamicReactIcon>
-                            <Typography.Text
-                              style={{
-                                fontSize: FONT_SIZE.SUB_TEXT,
-                                fontWeight: 400,
-                                color: COLORS.textColorMedium,
-                              }}
-                            >
-                              See on Map
-                            </Typography.Text>
-                            </Flex>
-                            {/* {hasFocusable ? (
+                      {(() => {
+                        const referredLocationItems = getReferredLocationItems(
+                          messageItem.answer,
+                        );
+                        // "See All Projects" (or the project's name, when
+                        // there's only one) leads the row - plots this answer's
+                        // project list (not a referred location, so handled here
+                        // rather than in getReferredLocationItems)
+                        const projectsList = messageItem.answer.projectsList;
+                        const projectsItem: ReferredLocationChipItem | null =
+                          projectsList?.length
+                            ? {
+                                key: ALL_PROJECTS_CHIP_KEY,
+                                id: ALL_PROJECTS_CHIP_KEY,
+                                type: "project",
+                                name:
+                                  (projectsList.length === 1 &&
+                                    projectsList[0].projectName) ||
+                                  "See All Projects",
+                                keepLabelCase: true,
+                              }
+                            : null;
+                        const chipItems = projectsItem
+                          ? [projectsItem, ...referredLocationItems]
+                          : referredLocationItems;
+                        if (!chipItems.length) return null;
+                        const hasFocusable = referredLocationItems.some(
+                          (i) => !!i.id,
+                        );
+                        // the map always plots the active list's projects, so
+                        // this stays selected alongside any location chips
+                        // focused on top of it
+                        const projectsSelected = mapResultsIndex === index;
+                        const handleShowAllProjects = () => {
+                          if (isMobile) setShowMobileMap(true);
+                          setMapResultsIndex(index);
+                          // a fresh array reference even when re-selecting the
+                          // same list (e.g. after wandering off to a
+                          // driver/locality focus) - MapCenterer's re-centering
+                          // effect only re-fires when its `projects` dependency
+                          // changes reference, and setting the exact array
+                          // React already holds is a no-op, so re-clicking on
+                          // an already-selected list would otherwise never
+                          // reset the camera back to it.
+                          setProjectResults([
+                            ...messageItem.answer.projectsList,
+                          ]);
+                        };
+                        return (
+                          <Flex vertical gap={4} style={{ marginBottom: 2 }}>
+                            <Flex align="center" gap={2}>
+                              <Flex gap={4} align="center">
+                                <DynamicReactIcon
+                                  color={COLORS.textColorMedium}
+                                  size={12}
+                                  iconName="FaMapMarkedAlt"
+                                  iconSet="fa"
+                                ></DynamicReactIcon>
+                                <Typography.Text
+                                  style={{
+                                    fontSize: FONT_SIZE.SUB_TEXT,
+                                    fontWeight: 400,
+                                    color: COLORS.textColorMedium,
+                                  }}
+                                >
+                                  See on Map
+                                </Typography.Text>
+                              </Flex>
+                              {/* {hasFocusable ? (
                               <Tooltip title="Reset">
                                 <Button
                                   type="text"
@@ -2259,47 +2409,104 @@ export function BrickChatCore({
                                 />
                               </Tooltip>
                             ) : null} */}
-                          </Flex>
-                          <Flex
-                            style={{
-                              width: "100%",
-                              overflowX: "scroll",
-                              scrollbarWidth: "none",
-                            }}
-                          >
-                            <ReferredLocationChips
-                              items={chipItems}
-                              selectedKeys={
-                                projectsSelected
-                                  ? [
-                                      ALL_PROJECTS_CHIP_KEY,
-                                      ...focusedReferredLocationKeys,
-                                    ]
-                                  : focusedReferredLocationKeys
-                              }
-                              onToggle={(item) => {
-                                if (item.key !== ALL_PROJECTS_CHIP_KEY) {
-                                  handleToggleReferredLocation(item);
-                                  return;
-                                }
-                                captureAnalyticsEvent("bkchat-map-focused", {
-                                  type: "all-projects",
-                                  thread_id: activeThreadId || null,
-                                });
-                                handleShowAllProjects();
+                            </Flex>
+                            <Flex
+                              style={{
+                                width: "100%",
+                                overflowX: "scroll",
+                                scrollbarWidth: "none",
                               }}
+                            >
+                              <ReferredLocationChips
+                                items={chipItems}
+                                selectedKeys={
+                                  projectsSelected
+                                    ? [
+                                        ALL_PROJECTS_CHIP_KEY,
+                                        ...focusedReferredLocationKeys,
+                                      ]
+                                    : focusedReferredLocationKeys
+                                }
+                                onToggle={(item) => {
+                                  if (item.key !== ALL_PROJECTS_CHIP_KEY) {
+                                    handleToggleReferredLocation(item);
+                                    return;
+                                  }
+                                  captureAnalyticsEvent("bkchat-map-focused", {
+                                    type: "all-projects",
+                                    thread_id: activeThreadId || null,
+                                  });
+                                  handleShowAllProjects();
+                                }}
+                              />
+                            </Flex>
+                          </Flex>
+                        );
+                      })()}
+
+                      {!messageItem.answer.directAnswer ? (
+                        <Flex vertical gap={8} style={{}}>
+                          {/* nothing at all when the search found no projects
+                          - the summary already says so */}
+                          {!!messageItem.answer.projectsList?.length &&
+                          !skipsProjectResults(messageItem.answer) ? (
+                            <BrickChatResults
+                              results={messageItem.answer.projectsList}
+                              onLocateProject={(projectId) =>
+                                handleLocateProject(projectId, index)
+                              }
+                              onSelectProject={handleSelectProject}
+                              selectedProjectId={selectedProject?.projectId}
                             />
+                          ) : null}
+                          {/* out of the whole result set (shown + still to
+                          page through), not totalCount - relaxed matches
+                          can push the shown count past it */}
+                          <Flex gap={4} vertical align="flex-start">
+                            {messageItem.answer.shownCount != null &&
+                            !!messageItem.answer.projectsList?.length &&
+                            !skipsProjectResults(messageItem.answer) ? (
+                              <Typography.Text
+                                style={{
+                                  fontSize: FONT_SIZE.SUB_TEXT,
+                                  color: COLORS.textColorMedium,
+                                }}
+                              >
+                                Showing {messageItem.answer.shownCount} out of{" "}
+                                {messageItem.answer.shownCount +
+                                  (messageItem.answer.nextSetCount ?? 0)}{" "}
+                                projects
+                              </Typography.Text>
+                            ) : null}
+                            {!chatLoading &&
+                              (messageItem.answer.nextSetCount ?? 0) > 0 &&
+                              index === chatHistory.length - 1 && (
+                                <Flex
+                                  justify="flex-start"
+                                  style={{ marginBottom: 8 }}
+                                >
+                                  <Button
+                                    size="small"
+                                    style={{
+                                      fontSize: FONT_SIZE.SUB_TEXT,
+                                      height: 24,
+                                    }}
+                                    onClick={() => {
+                                      form.setFieldsValue({
+                                        question: "show me more",
+                                      });
+                                      form.submit();
+                                    }}
+                                  >
+                                    Show more
+                                  </Button>
+                                </Flex>
+                              )}
                           </Flex>
                         </Flex>
-                      );
-                    })()}
-
-                    {!messageItem.answer.directAnswer ? (
-                      <Flex vertical gap={8} style={{}}>
-                        {/* nothing at all when the search found no projects
-                          - the summary already says so */}
-                        {!!messageItem.answer.projectsList?.length &&
+                      ) : !!messageItem.answer.projectsList?.length &&
                         !skipsProjectResults(messageItem.answer) ? (
+                        <Flex vertical gap={8}>
                           <BrickChatResults
                             results={messageItem.answer.projectsList}
                             onLocateProject={(projectId) =>
@@ -2307,171 +2514,125 @@ export function BrickChatCore({
                             }
                             onSelectProject={handleSelectProject}
                             selectedProjectId={selectedProject?.projectId}
+                            skipOneLiner
+                            skipSort
                           />
-                        ) : null}
-                        {/* out of the whole result set (shown + still to
-                          page through), not totalCount - relaxed matches
-                          can push the shown count past it */}
-                          <Flex gap={4} vertical align="flex-start">
-                        {messageItem.answer.shownCount != null &&
-                        !!messageItem.answer.projectsList?.length &&
-                        !skipsProjectResults(messageItem.answer) ? (
-                          <Typography.Text
-                            style={{
-                              fontSize: FONT_SIZE.SUB_TEXT,
-                              color: COLORS.textColorMedium,
-                            }}
-                          >
-                            Showing {messageItem.answer.shownCount} out of{" "}
-                            {messageItem.answer.shownCount +
-                              (messageItem.answer.nextSetCount ?? 0)}{" "}
-                            projects
-                          </Typography.Text>
-                        ) : null}
-                        {!chatLoading &&
-                          (messageItem.answer.nextSetCount ?? 0) > 0 &&
-                          index === chatHistory.length - 1 && (
-                            <Flex justify="flex-start" style={{marginBottom: 8}}>
-                              <Button
-                                size="small"
-                                style={{
-                                  fontSize: FONT_SIZE.SUB_TEXT,
-                                  height: 24,
-                                }}
-                                onClick={() => {
-                                  form.setFieldsValue({
-                                    question: "show me more",
-                                  });
-                                  form.submit();
-                                }}
-                              >
-                                Show more
-                              </Button>
-                            </Flex>
-                          )}
-                          </Flex>
-                      </Flex>
-                    ) : !!messageItem.answer.projectsList?.length &&
-                      !skipsProjectResults(messageItem.answer) ? (
-                      <Flex vertical gap={8}>
-                        <BrickChatResults
-                          results={messageItem.answer.projectsList}
-                          onLocateProject={(projectId) =>
-                            handleLocateProject(projectId, index)
-                          }
-                          onSelectProject={handleSelectProject}
-                          selectedProjectId={selectedProject?.projectId}
-                          skipOneLiner
-                          skipSort
-                        />
-                      </Flex>
-                    ) : null}
+                        </Flex>
+                      ) : null}
 
-                 
-
-                    {messageItem.answer.followupPrompt ? (
-                      <Typography.Text
-                        style={{
-                          fontSize: FONT_SIZE.HEADING_4 * (isMobile ? 1.15 : 1),
-                          marginTop: 8,
-                          fontWeight: 600,
-                          maxWidth: 800,
-                        }}
-                      >
-                        {messageItem.answer.followupPrompt}
-                      </Typography.Text>
-                    ) : null}
-
-                    {messageItem.answer === nextStepPendingFor &&
-                    !messageItem.answer.followupPrompt &&
-                    !messageItem.answer.followupOffering ? (
-                      <Typography.Text
-                        style={{
-                          fontSize: FONT_SIZE.HEADING_4 * (isMobile ? 1.15 : 1),
-                          marginTop: 8,
-                          color: COLORS.textColorLight,
-                        }}
-                      >
-                        Thinking
-                        <span className={styles.thinkingDot}>.</span>
-                        <span className={styles.thinkingDot}>.</span>
-                        <span className={styles.thinkingDot}>.</span>
-                      </Typography.Text>
-                    ) : null}
-
-                    {messageItem.answer.followupOffering ? (() => {
-                      const offeringKey = messageItem.answer.followupOffering.key;
-                      // the request raised from this very answer, if any
-                      const notedTicket = messageItem.answer.offeringTickets?.find(
-                        (t) => t.offeringKey === offeringKey,
-                      );
-                      const existingTicket =
-                        (notedTicket &&
-                          threadTickets?.find(
-                            (t) => t.ticketId === notedTicket.ticketId,
-                          )) ||
-                        offeringTicketsByKey[offeringKey];
-                      const hook = messageItem.answer.followupOffering.hook;
-                      return (
-                      <>
-                      {/* the offering's introduction - only with its
-                        buttons, not once a request has been raised */}
-                      {hook && !existingTicket ? (
+                      {messageItem.answer.followupPrompt ? (
                         <Typography.Text
                           style={{
-                            fontSize: FONT_SIZE.HEADING_4,
+                            fontSize:
+                              FONT_SIZE.HEADING_4 * (isMobile ? 1.15 : 1),
                             marginTop: 8,
                             fontWeight: 600,
                             maxWidth: 800,
                           }}
                         >
-                          {hook}
+                          {messageItem.answer.followupPrompt}
                         </Typography.Text>
                       ) : null}
-                      <OfferingCtaButtons
-                        offeringKey={offeringKey}
-                        ticketNoted={!!notedTicket}
-                        existingTicket={existingTicket}
-                        hideTicketCard={
-                          !!existingTicket &&
-                          repliedTicketIds.has(existingTicket.ticketId)
-                        }
-                        onStart={(offering, cta) =>
-                          setActiveOfferingFlow({
-                            offering,
-                            cta,
-                            turnId: messageItem.answer.turnId,
-                            offeringContext:
-                              messageItem.answer.followupOffering?.context,
-                          })
-                        }
-                        // asked as a new turn, like typing it in - not
-                        // while an answer is still streaming
-                        onLearnMore={(offering) => {
-                          if (chatLoading) return;
-                          handleSearch({
-                            question: `More about ${offering.title} offering`,
-                          });
-                        }}
-                      />
-                      </>
-                      );
-                    })() : null}
 
-                    {/* feedback on just this answer, admins only - only once
+                      {messageItem.answer === nextStepPendingFor &&
+                      !messageItem.answer.followupPrompt &&
+                      !messageItem.answer.followupOffering ? (
+                        <Typography.Text
+                          style={{
+                            fontSize:
+                              FONT_SIZE.HEADING_4 * (isMobile ? 1.15 : 1),
+                            marginTop: 8,
+                            color: COLORS.textColorLight,
+                          }}
+                        >
+                          Thinking
+                          <span className={styles.thinkingDot}>.</span>
+                          <span className={styles.thinkingDot}>.</span>
+                          <span className={styles.thinkingDot}>.</span>
+                        </Typography.Text>
+                      ) : null}
+
+                      {messageItem.answer.followupOffering
+                        ? (() => {
+                            const offeringKey =
+                              messageItem.answer.followupOffering.key;
+                            // the request raised from this very answer, if any
+                            const notedTicket =
+                              messageItem.answer.offeringTickets?.find(
+                                (t) => t.offeringKey === offeringKey,
+                              );
+                            const existingTicket =
+                              (notedTicket &&
+                                threadTickets?.find(
+                                  (t) => t.ticketId === notedTicket.ticketId,
+                                )) ||
+                              offeringTicketsByKey[offeringKey];
+                            const hook =
+                              messageItem.answer.followupOffering.hook;
+                            return (
+                              <>
+                                {/* the offering's introduction - only with its
+                        buttons, not once a request has been raised */}
+                                {hook && !existingTicket ? (
+                                  <Typography.Text
+                                    style={{
+                                      fontSize: FONT_SIZE.HEADING_4,
+                                      marginTop: 8,
+                                      fontWeight: 600,
+                                      maxWidth: 800,
+                                    }}
+                                  >
+                                    {hook}
+                                  </Typography.Text>
+                                ) : null}
+                                <OfferingCtaButtons
+                                  offeringKey={offeringKey}
+                                  ticketNoted={!!notedTicket}
+                                  existingTicket={existingTicket}
+                                  hideTicketCard={
+                                    !!existingTicket &&
+                                    repliedTicketIds.has(
+                                      existingTicket.ticketId,
+                                    )
+                                  }
+                                  onStart={(offering, cta) =>
+                                    setActiveOfferingFlow({
+                                      offering,
+                                      cta,
+                                      turnId: messageItem.answer.turnId,
+                                      offeringContext:
+                                        messageItem.answer.followupOffering
+                                          ?.context,
+                                    })
+                                  }
+                                  // asked as a new turn, like typing it in - not
+                                  // while an answer is still streaming
+                                  onLearnMore={(offering) => {
+                                    if (chatLoading) return;
+                                    handleSearch({
+                                      question: `More about ${offering.title} offering`,
+                                    });
+                                  }}
+                                />
+                              </>
+                            );
+                          })()
+                        : null}
+
+                      {/* feedback on just this answer, admins only - only once
                       it carries a turnId, so it can be tied to the turn's log */}
-                    {isAdmin && messageItem.answer.turnId ? (
-                      <Flex justify="flex-end">
-                        <BrickchatFeedback
-                          threadId={activeThreadId || selectedThreadId}
-                          userId={user?._id}
-                          turnId={messageItem.answer.turnId}
-                        />
-                      </Flex>
-                    ) : null}
+                      {isAdmin && messageItem.answer.turnId ? (
+                        <Flex justify="flex-end">
+                          <BrickchatFeedback
+                            threadId={activeThreadId || selectedThreadId}
+                            userId={user?._id}
+                            turnId={messageItem.answer.turnId}
+                          />
+                        </Flex>
+                      ) : null}
+                    </Flex>
                   </Flex>
                 </Flex>
-              </Flex>
               ),
             )}
 
@@ -2506,9 +2667,25 @@ export function BrickChatCore({
             )}
 
             {selectedProject && selectedLvnzyProjectLoading ? (
-              <div ref={brick360InlineTopRef}>
-                <Loader />
-              </div>
+              // what the card already knows, laid out like the report,
+              // while the full report loads
+              <Flex vertical gap={32} ref={brick360InlineTopRef}>
+                <Brick360InlinePlaceholder
+                  projectName={selectedProject.projectName}
+                  oneLiner={selectedProject.oneLiner}
+                  images={
+                    selectedProject.projectImages?.length
+                      ? selectedProject.projectImages
+                      : selectedProject.projectImage
+                      ? [selectedProject.projectImage]
+                      : []
+                  }
+                  onClose={() => {
+                    setSelectedProject(null);
+                    setPillarMapConfig(null);
+                  }}
+                />
+              </Flex>
             ) : selectedProject && selectedLvnzyProject ? (
               <Flex vertical gap={32} ref={brick360InlineTopRef}>
                 <Brick360Inline
@@ -2579,35 +2756,35 @@ export function BrickChatCore({
           {/* floating map button, bottom right - same as the public report
               page (/brick360/[slug]): sits just above the chat input. Hidden
               while the map is open - the drawer has its own close button */}
-{!showMobileMap ? (
-<Button
-            aria-label="Open map"
-            onClick={() => {
-              setFocusedReferredLocations([]);
-              setShowMobileMap(true);
-            }}
-            style={{
-              position: "fixed",
-              right: 16,
-              bottom: mapButtonBottom,
-              width: 52,
-              height: 52,
-              borderRadius: 26,
-              touchAction: "manipulation",
-              zIndex: 1001,
-              backgroundColor: COLORS.textColorDark,
-              borderColor: COLORS.textColorDark,
-              boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-            }}
-            icon={
-              <DynamicReactIcon
-                color="white"
-                iconName="FaMapLocationDot"
-                iconSet="fa6"
-                size={24}
-              />
-            }
-          />
+          {!showMobileMap ? (
+            <Button
+              aria-label="Open map"
+              onClick={() => {
+                setFocusedReferredLocations([]);
+                setShowMobileMap(true);
+              }}
+              style={{
+                position: "fixed",
+                right: 16,
+                bottom: mapButtonBottom,
+                width: 52,
+                height: 52,
+                borderRadius: 26,
+                touchAction: "manipulation",
+                zIndex: 1001,
+                backgroundColor: COLORS.textColorDark,
+                borderColor: COLORS.textColorDark,
+                boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+              }}
+              icon={
+                <DynamicReactIcon
+                  color="white"
+                  iconName="FaMapLocationDot"
+                  iconSet="fa6"
+                  size={24}
+                />
+              }
+            />
           ) : null}
 
           <Drawer
@@ -2698,11 +2875,18 @@ export function BrickChatCore({
       {/* asks for a missing name/email; schedule lives in the modal */}
       <ProfileEditModal autoPrompt />
       <Modal
-        open={loginModalOpen && !user?._id}
+        open={
+          (loginModalOpen || (signInRequired && !userLoading)) && !user?._id
+        }
         // dismissable - a guest who closes it gets it back on their next
         // submit (see the one-free-query check in handleSearch), or the next
-        // project they try to open
+        // project they try to open. Not with ?asksignin=true: signing in is
+        // the only way past it.
+        closable={!signInRequired}
+        maskClosable={!signInRequired}
+        keyboard={!signInRequired}
         onCancel={() => {
+          if (signInRequired) return;
           setLoginModalOpen(false);
           setPendingReportProject(null);
         }}
@@ -2728,8 +2912,8 @@ export function BrickChatCore({
             {pendingReportProject
               ? `Login or Signup with your mobile to see the full report for ${pendingReportProject.projectName}.`
               : projectRef && !selectedProject
-                ? "Login or Signup with your mobile to see this project's full report."
-                : "Login or Signup with your mobile to keep this conversation going."}
+              ? "Login or Signup with your mobile to see this project's full report."
+              : "Login or Signup with your mobile to keep this conversation going."}
           </Typography.Text>
           {/* useAuth invalidates a different query client than the app's,
             so refetch the user here to pick up the new sign in */}
@@ -2744,9 +2928,14 @@ export function BrickChatCore({
         title="Share this chat"
         styles={{ content: { padding: 24 } }}
       >
-        <Typography.Paragraph style={{ color: COLORS.textColorMedium, fontSize:FONT_SIZE.HEADING_4, lineHeight: "125%" }}>
-          Anyone with this link can open this conversation and
-          continue.
+        <Typography.Paragraph
+          style={{
+            color: COLORS.textColorMedium,
+            fontSize: FONT_SIZE.HEADING_4,
+            lineHeight: "125%",
+          }}
+        >
+          Anyone with this link can open this conversation and continue.
         </Typography.Paragraph>
         {sharePreparing || !shareLink ? (
           <Flex justify="center" style={{ padding: 16 }}>
@@ -2766,7 +2955,7 @@ export function BrickChatCore({
                 lineHeight: 1.4,
                 color: COLORS.textColorDark,
                 backgroundColor: COLORS.bgColor,
-                padding: "2px 4px"
+                padding: "2px 4px",
               }}
             >
               {shareLink}
