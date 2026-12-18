@@ -593,9 +593,10 @@ export default function BrickChatResults({
                 <Tooltip title={project.projectName}>
                   <Typography.Text
                     style={{
-                      fontSize: FONT_SIZE.PARA * (isMobile ? 1.2 : 1),
+                      fontSize: FONT_SIZE.HEADING_4 * (isMobile ? 1.2 : 1),
                       color: COLORS.textColorDark,
                       padding: "4px 4px",
+                      fontWeight: 500
                     }}
                     ellipsis={{ tooltip: project.projectName }}
                   >
@@ -619,7 +620,7 @@ export default function BrickChatResults({
                   scoreRatings={project.scoreRatings}
                   style={{ padding: "0 6px 2px" }}
                 />
-                <Flex align="flex-start" gap={0} style={{ padding: "4px 8px" }}>
+                <Flex align="flex-start" gap={0} style={{ padding: "4px 4px" }}>
                   {onSelectProject && (
                     <Flex
                       id="project-details"
@@ -636,7 +637,7 @@ export default function BrickChatResults({
                         flexShrink: 0,
                         padding: "2px 4px",
                         borderRadius: 4,
-                        border: `0.5px solid ${COLORS.borderColor}`,
+                        border: `1px solid ${COLORS.borderColorDark}`,
                         backgroundColor: "white",
                         boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
                         cursor: "pointer",
@@ -650,7 +651,7 @@ export default function BrickChatResults({
                       size={18}
                       color={project.projectStatus === "report-verified" ? "white": COLORS.primaryColor}
                     /> */}
-                      360 Details
+                      View 360 Details
                     </Flex>
                   )}
                   <Flex align="center" gap={4} style={{ marginLeft: "auto" }}>
