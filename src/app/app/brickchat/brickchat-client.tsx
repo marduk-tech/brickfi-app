@@ -924,6 +924,18 @@ export function BrickChatCore({
   // held back while the user loads, so it doesn't flash before the
   // collection description replaces it
   const showWelcome = showLanding && !collectionIntro && !userLoading;
+  // centred loader in the chat panel whenever it would otherwise sit empty
+  // waiting on the user lookup:
+  // - the landing, for everyone - the welcome waits on it, guests included
+  //   (their lookup fails, after retries, before the welcome shows)
+  // - a stored user's details otherwise (e.g. a thread about to load) -
+  //   but not over a thread's own history, which shows its own "Loading
+  //   conversation..." state
+  const userDetailsLoading =
+    userLoading &&
+    !threadyHistoryLoading &&
+    !chatHistory.length &&
+    ((showLanding && !collectionIntro) || !isGuest);
 
   // Fill the search box with initialQuestion once, only when landing fresh (no
   // thread selected/active/loading and no history yet).
@@ -2076,6 +2088,14 @@ export function BrickChatCore({
             padding: isMobile ? "0 8px" : "0 8px 0 0",
           }}
         >
+          {/* a stored user's details are still loading - everything below
+              (pinned projects, the collection description, the welcome)
+              waits on them, so the panel would otherwise sit empty */}
+          {userDetailsLoading ? (
+            <Flex align="center" justify="center" style={{ flex: 1 }}>
+              <Loader />
+            </Flex>
+          ) : null}
           {/* At the top for logged-in users, independent of showWelcome below -
             the component itself renders a placeholder when there's nothing to
             show. */}
@@ -2200,7 +2220,7 @@ export function BrickChatCore({
                 </Flex>
               </Flex>
             </Flex>
-          ) : projectRefPending && !selectedProject ? (
+          ) : projectRefPending && !selectedProject && !userDetailsLoading ? (
             // 40% smaller than the default Loader
             <Loader height={75} style={{ transform: "scale(0.6)" }} />
           ) : null}
