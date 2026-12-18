@@ -405,6 +405,9 @@ const hasStoredUser = () => {
 };
 
 const GUEST_LOGIN_PROMPT_DELAY_MS = 10000;
+// No stream data for this long = give up on the reply. The backend fails a
+// stuck step itself well before this; this covers a connection gone quiet.
+const CLIENT_STREAM_IDLE_MS = 25000;
 // Streamed step ids that only occur when the answer will be a project list
 // (directAnswer false) - a discover search (vectorSearch) or paging through
 // one's results (formatResults, also "show me more"). See STEPS in the
@@ -1244,6 +1247,10 @@ export function BrickChatCore({
     // the answer as shown on the stream's "answer" event, before its next
     // step (follow-up or offering) arrives with "final"
     let shownAnswer: ExploreAnswer | undefined;
+    // set when the stream went quiet for CLIENT_STREAM_IDLE_MS - ": ping"
+    // keep-alives don't count
+    let stalled = false;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
     try {
       // "New chat" aborts this (see handleNewChat), so a reply still
@@ -1251,6 +1258,14 @@ export function BrickChatCore({
       searchAbortRef.current?.abort();
       const abortController = new AbortController();
       searchAbortRef.current = abortController;
+      const resetIdleTimer = () => {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          stalled = true;
+          abortController.abort();
+        }, CLIENT_STREAM_IDLE_MS);
+      };
+      resetIdleTimer();
       const res = await fetch(`${baseApiUrl}ai/explore-projects/stream`, {
         signal: abortController.signal,
         method: "POST",
@@ -1318,11 +1333,11 @@ export function BrickChatCore({
         id: string;
         label?: string;
         detail?: string;
-        status: "active" | "done";
+        status: "active" | "done" | "failed";
       }) => {
         const i = stepList.findIndex((s) => s.id === incoming.id);
         if (i === -1) {
-          if (incoming.status === "done") return;
+          if (incoming.status !== "active") return;
           stepList = [
             ...stepList,
             {
@@ -1393,6 +1408,7 @@ export function BrickChatCore({
         } catch {
           return;
         }
+        resetIdleTimer();
         if (event.type === "step") {
           upsertStep(event);
         } else if (event.type === "status") {
@@ -1477,8 +1493,9 @@ export function BrickChatCore({
 
       refreshChatThreads();
     } catch (error) {
-      // aborted by "New chat" - expected, not a failure to report
-      if ((error as any)?.name === "AbortError") return;
+      // aborted by "New chat" - expected, not a failure to report (an idle
+      // abort sets `stalled` and is reported below)
+      if ((error as any)?.name === "AbortError" && !stalled) return;
       // failed after the answer was shown (while picking its next step) -
       // the user has their answer, so no failure toast
       if (shownAnswer) {
@@ -1489,11 +1506,16 @@ export function BrickChatCore({
         thread_id: activeThreadId || null,
         query: question,
         is_new_thread: !activeThreadId,
-        status: "failed",
+        status: stalled ? "timed_out" : "failed",
       });
       console.error("Search error:", error);
-      messageApi.error("Oops! Encountered an error. Please try again.");
+      messageApi.error(
+        stalled
+          ? "That's taking longer than it should. Please try again."
+          : "Oops! Encountered an error. Please try again.",
+      );
     } finally {
+      clearTimeout(idleTimer);
       setCurrentQuestion(undefined);
       setChatLoading(false);
       setNextStepPendingFor(null);
