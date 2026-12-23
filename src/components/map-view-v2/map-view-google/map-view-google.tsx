@@ -127,7 +127,7 @@ function MapViewGoogleInner({
   mapTypeId = "roadmap",
   highlightedHomeTypes,
   primaryProject,
-  showTrafficData = true,
+  showTrafficData = false,
 }: MapViewGoogleProps & { primaryProject?: any }) {
   const { isOpen, content: modalContent, position: modalPosition, openModal, closeModal } = useMapModal();
 

@@ -72,7 +72,7 @@ interface MapViewWrapperProps {
 
 export function MapViewWrapper({
   defaultMode: _defaultMode,
-  showTrafficData = true,
+  showTrafficData = false,
   ...props
 }: MapViewWrapperProps) {
   const [mapType, setMapType] = useState<MapDisplayType>("roadmap");

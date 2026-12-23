@@ -151,7 +151,7 @@ const MapViewV2Inner = ({
   primaryProject,
   highlightedHomeTypes,
   rentalLocalities,
-  showTrafficData = true,
+  showTrafficData = false,
 }: MapViewV2Props & { primaryProject?: any }) => {
   const showRentals = !!rentalLocalities?.length;
   // Use context hooks instead of local state
