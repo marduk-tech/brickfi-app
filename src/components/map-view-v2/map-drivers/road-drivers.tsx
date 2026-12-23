@@ -44,7 +44,7 @@ export const RoadDriversComponent = ({
   setInfoModalOpen,
   isDriverMatchingFilter,
   fetchTravelDurationElement,
-  showTrafficData = true,
+  showTrafficData = false,
 }: RoadDriversProps) => {
   const map = useMap();
 
