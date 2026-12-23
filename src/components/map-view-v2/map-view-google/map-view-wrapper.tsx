@@ -66,9 +66,15 @@ interface MapViewWrapperProps {
   highlightedHomeTypes?: string[];
   /** Kept for backwards-compatibility with existing callers — no longer used. */
   defaultMode?: string;
+  /** Colour roads by rush-hour traffic and show the level in their dialog (default true) - see road-traffic.ts. */
+  showTrafficData?: boolean;
 }
 
-export function MapViewWrapper({ defaultMode: _defaultMode, ...props }: MapViewWrapperProps) {
+export function MapViewWrapper({
+  defaultMode: _defaultMode,
+  showTrafficData = true,
+  ...props
+}: MapViewWrapperProps) {
   const [mapType, setMapType] = useState<MapDisplayType>("roadmap");
   const [dialogOpen, setDialogOpen] = useState(false);
   const {isMobile} = useDevice();
@@ -76,9 +82,13 @@ export function MapViewWrapper({ defaultMode: _defaultMode, ...props }: MapViewW
   return (
     <div style={{ width: "100%", height: "100%", position: "relative" }}>
       {mapType === "street" ? (
-        <MapViewV2 {...props} />
+        <MapViewV2 {...props} showTrafficData={showTrafficData} />
       ) : (
-        <MapViewGoogle {...props} mapTypeId={mapType} />
+        <MapViewGoogle
+          {...props}
+          mapTypeId={mapType}
+          showTrafficData={showTrafficData}
+        />
       )}
 
       {/* Map type toggle button */}

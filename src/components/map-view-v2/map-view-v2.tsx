@@ -126,6 +126,8 @@ interface MapViewV2Props {
   hideAllFilters?: boolean;
   highlightedHomeTypes?: string[];
   rentalLocalities?: RentalLocalityAnchor[];
+  /** Colour roads by rush-hour traffic and show the level in their dialog (default true) - see road-traffic.ts. */
+  showTrafficData?: boolean;
 }
 
 const MapViewV2Inner = ({
@@ -149,6 +151,7 @@ const MapViewV2Inner = ({
   primaryProject,
   highlightedHomeTypes,
   rentalLocalities,
+  showTrafficData = true,
 }: MapViewV2Props & { primaryProject?: any }) => {
   const showRentals = !!rentalLocalities?.length;
   // Use context hooks instead of local state
@@ -418,6 +421,7 @@ const MapViewV2Inner = ({
                           setInfoModalOpen={() => {}}
                           isDriverMatchingFilter={isDriverMatchingFilter}
                           fetchTravelDurationElement={fetchTravelDurationElement}
+                          showTrafficData={showTrafficData}
                         />
                       )}
                       renderTransitDrivers={(bounds) => (

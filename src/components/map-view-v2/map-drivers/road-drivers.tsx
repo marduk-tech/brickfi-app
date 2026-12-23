@@ -10,6 +10,7 @@ import { IDriverPlace } from "../../../types/Project";
 import { RoadDriverPlace } from "../types";
 import { processRoadFeatures } from "../utils";
 import { MapModalGeoPosition } from "../map-modal";
+import { roadTrafficLines, roadTrafficTag } from "../road-traffic";
 
 interface RoadDriversProps {
   bounds: L.LatLngBounds;
@@ -27,6 +28,8 @@ interface RoadDriversProps {
     duration: number,
     prefix?: string,
   ) => React.ReactNode;
+  /** Colour each road's stretches by rush-hour traffic and tag its dialog with the level (see road-traffic.ts). */
+  showTrafficData?: boolean;
 }
 
 export const RoadDriversComponent = ({
@@ -41,6 +44,7 @@ export const RoadDriversComponent = ({
   setInfoModalOpen,
   isDriverMatchingFilter,
   fetchTravelDurationElement,
+  showTrafficData = true,
 }: RoadDriversProps) => {
   const map = useMap();
 
@@ -79,6 +83,11 @@ export const RoadDriversComponent = ({
             PLACE_TIMELINE.POST_LAUNCH,
             PLACE_TIMELINE.PARTIAL_LAUNCH,
           ].includes(driver.status as PLACE_TIMELINE);
+
+          // rush-hour traffic - only for a road in use, and only with data
+          const trafficLines =
+            showTrafficData && !isDashed ? roadTrafficLines(driver) : null;
+          const trafficTag = showTrafficData ? roadTrafficTag(driver) : null;
 
           const handleRoadDriverClick = (
             driver: any,
@@ -139,6 +148,7 @@ export const RoadDriversComponent = ({
                         ? "warning"
                         : "success",
                   },
+                  ...(trafficTag ? [trafficTag] : []),
                 ],
               },
               position,
@@ -232,7 +242,7 @@ export const RoadDriversComponent = ({
                       <CircleMarker
                         key={`entry-exit-${driver._id}-${idx}`}
                         center={[lat, lng]}
-                        radius={10}
+                        radius={7}
                         eventHandlers={{
                           click: () => {
                             setModalContent(
@@ -277,7 +287,7 @@ export const RoadDriversComponent = ({
                         pathOptions={{
                           color: "#ffffff",
                           weight: 2,
-                          fillColor: COLORS.LANDING.BLUISH,
+                          fillColor: COLORS.textColorMedium,
                           fillOpacity: 1,
                         }}
                       ></CircleMarker>
@@ -285,9 +295,29 @@ export const RoadDriversComponent = ({
                   })
               : [];
 
+          // with traffic data the road is drawn as its coloured stretches,
+          // in place of the plain line
+          const trafficPolylines = (trafficLines || []).map((piece, i) => (
+            <Polyline
+              key={`${driver._id}-traffic-${i}`}
+              positions={piece.coordinates.map(
+                ([lng, lat]) => [lat, lng] as [number, number],
+              )}
+              pathOptions={{ color: piece.color, weight: 5, opacity: 0.85 }}
+              eventHandlers={{
+                click: (e) =>
+                  handleRoadDriverClick(driver, { properties: undefined }, {
+                    lat: e.latlng.lat,
+                    lng: e.latlng.lng,
+                  }),
+              }}
+            />
+          ));
+
           const RoadLine = [
             ...entryExitMarkers,
-            ...visibleFeatures.map((feature, lineIndex) => {
+            ...trafficPolylines,
+            ...(trafficLines ? [] : visibleFeatures).map((feature, lineIndex) => {
               const positions = feature.coordinates.map(
                 ([lng, lat]) => [lat, lng] as [number, number],
               );
@@ -296,8 +326,8 @@ export const RoadDriversComponent = ({
                   key={`${driver._id}-${lineIndex}`}
                   positions={positions}
                   pathOptions={{
-                    color: COLORS.LANDING.BLUISH,
-                    weight: 5,
+                    color: COLORS.textColorMedium,
+                    weight: 3,
                     opacity: 0.5,
                     dashArray:
                       isDashed || feature.properties?.status === "construction"
@@ -326,7 +356,7 @@ export const RoadDriversComponent = ({
                       html: `<div style="
                       position: absolute;
                       transform: translate(-50%, -50%) rotate(${angle}deg);
-                      background: ${COLORS.LANDING.BLUISH};
+                      background: ${COLORS.textColorMedium};
                       border: 1px solid rgba(0,0,0,0.18);
                       border-radius: 3px;
                       padding: 1px 4px;

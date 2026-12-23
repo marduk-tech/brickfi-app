@@ -6,6 +6,8 @@ import { getIcon } from "../utils";
 import DynamicReactIcon from "../../common/dynamic-react-icon";
 
 const CORRIDOR_MAX_ZOOM = 12.5;
+// corridor labels at 70% of the standard marker size (icon, text and width)
+const CORRIDOR_MARKER_SCALE = 0.7;
 
 interface CorridorMarkersProps {
   corridors?: any[];
@@ -52,6 +54,7 @@ export const CorridorMarkers = ({
               borderColor: COLORS.bgColorDark,
               iconBgColor: COLORS.bgColorDark,
               containerWidth: 125,
+              scale: CORRIDOR_MARKER_SCALE,
             }
           );
 

@@ -183,7 +183,7 @@ export function BrickMapChat({
           projectId={detailedProject.originalProjectId?._id}
           lvnzyProjectId={detailedProject._id}
           drivers={pillarMapConfig ? pillarMapConfig.drivers : detailDrivers}
-          showCorridors={detailCorridorIds}
+          showCorridors={detailCorridorIds || "all"}
           surroundingElements={
             pillarMapConfig
               ? pillarMapConfig.surroundingElements || []
@@ -201,7 +201,7 @@ export function BrickMapChat({
           focusedProjectId={focusedProjectId}
           fullSize={false}
           showLocalities={focusedLocalityIds ?? []}
-          showCorridors={focusedCorridorIds ?? []}
+          showCorridors={focusedCorridorIds && focusedCorridorIds.length ? focusedCorridorIds : "all"}
           showMicroPockets={focusedMicroPocketIds ?? []}
           surroundingElements={focusedSurroundingElements ?? []}
           focusSurroundingElements

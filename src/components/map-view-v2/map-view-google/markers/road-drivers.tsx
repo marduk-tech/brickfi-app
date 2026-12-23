@@ -16,6 +16,7 @@ import { IDriverPlace } from "../../../../types/Project";
 import { RoadDriverPlace } from "../../types";
 import { MapModalContent, MapModalGeoPosition } from "../../map-modal";
 import { processRoadFeatures } from "../../utils";
+import { roadTrafficLines, roadTrafficTag } from "../../road-traffic";
 
 interface RoadDriversProps {
   drivers?: IDriverPlace[];
@@ -28,6 +29,8 @@ interface RoadDriversProps {
     duration: number,
     prefix?: string,
   ) => React.ReactNode;
+  /** Colour each road's stretches by rush-hour traffic and tag its dialog with the level (see road-traffic.ts). */
+  showTrafficData?: boolean;
 }
 
 function filterRoad(
@@ -64,6 +67,7 @@ function RoadPolylines(props: RoadDriversProps) {
     isDriverMatchingFilter,
     openModal,
     fetchTravelDurationElement,
+    showTrafficData = true,
   } = props;
 
   useEffect(() => {
@@ -82,6 +86,11 @@ function RoadPolylines(props: RoadDriversProps) {
         PLACE_TIMELINE.POST_LAUNCH,
         PLACE_TIMELINE.PARTIAL_LAUNCH,
       ].includes(driver.status as PLACE_TIMELINE);
+
+      // rush-hour traffic - only for a road in use, and only with data
+      const trafficLines =
+        showTrafficData && !isDashed ? roadTrafficLines(driver) : null;
+      const trafficTag = showTrafficData ? roadTrafficTag(driver) : null;
 
       const handleClick = (
         featureProps?: any,
@@ -126,10 +135,30 @@ function RoadPolylines(props: RoadDriversProps) {
                     ? "warning"
                     : "success",
               },
+              ...(trafficTag ? [trafficTag] : []),
             ],
           },
           latLng ? { lat: latLng.lat(), lng: latLng.lng() } : undefined,
         );
+
+      // with traffic data the road is drawn as its coloured stretches, in
+      // place of the plain line
+      if (trafficLines) {
+        for (const piece of trafficLines) {
+          const line = new google.maps.Polyline({
+            map,
+            path: piece.coordinates.map(([lng, lat]) => ({ lat, lng })),
+            strokeColor: piece.color,
+            strokeWeight: 7,
+            strokeOpacity: 0.85,
+          });
+          line.addListener("click", (e: google.maps.PolyMouseEvent) =>
+            handleClick(undefined, e.latLng),
+          );
+          lines.push(line);
+        }
+        continue;
+      }
 
       const features = processRoadFeatures(
         driver.features.filter(
@@ -143,8 +172,8 @@ function RoadPolylines(props: RoadDriversProps) {
         const line = new google.maps.Polyline({
           map,
           path: feature.coordinates.map(([lng, lat]) => ({ lat, lng })),
-          strokeColor: COLORS.LANDING.BLUISH,
-          strokeWeight: 5,
+          strokeColor: COLORS.textColorMedium,
+          strokeWeight: 2,
           strokeOpacity: 1,
           icons: isFeatureDashed
             ? [
@@ -178,6 +207,7 @@ function RoadPolylines(props: RoadDriversProps) {
     noCategoriesProvided,
     isDriverMatchingFilter,
     openModal,
+    showTrafficData,
   ]);
 
   return null;
@@ -259,6 +289,7 @@ export function RoadDrivers(props: RoadDriversProps) {
     isDriverMatchingFilter,
     openModal,
     fetchTravelDurationElement,
+    showTrafficData = true,
   } = props;
   const filtered = filterRoad(
     drivers,
@@ -326,10 +357,10 @@ export function RoadDrivers(props: RoadDriversProps) {
           {/* Filled blue circle — matches Leaflet CircleMarker fillColor/color */}
           <div
             style={{
-              width: 20,
-              height: 20,
+              width: 14,
+              height: 14,
               borderRadius: "50%",
-              backgroundColor: COLORS.LANDING.BLUISH,
+              backgroundColor: COLORS.textColorMedium,
               border: "2px solid #ffffff",
               boxShadow: "0 1px 4px rgba(0,0,0,0.3)",
               cursor: "pointer",
@@ -399,6 +430,10 @@ export function RoadDrivers(props: RoadDriversProps) {
                         ? "warning"
                         : "success",
                   },
+                  ...(() => {
+                    const tag = showTrafficData ? roadTrafficTag(driver) : null;
+                    return tag ? [tag] : [];
+                  })(),
                 ],
               },
               { lat: coords[1], lng: coords[0] },
@@ -408,7 +443,7 @@ export function RoadDrivers(props: RoadDriversProps) {
           <div
             style={{
               transform: `rotate(${angle}deg)`,
-              background: COLORS.LANDING.BLUISH,
+              background: COLORS.textColorMedium,
               border: "1px solid rgba(0,0,0,0.18)",
               borderRadius: 3,
               padding: "1px 4px",

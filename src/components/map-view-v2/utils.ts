@@ -23,8 +23,14 @@ export async function getIcon(
     iconSize?: number;
     borderColor?: string;
     containerWidth?: number;
+    /** shrinks/grows the whole marker - icon, text, width, padding (1 = as is) */
+    scale?: number;
   },
 ) {
+  const scale = style?.scale ?? 1;
+  const containerWidth = style?.containerWidth
+    ? style.containerWidth * scale
+    : undefined;
   let IconComp = null;
   if (!dynamicImportMap[iconSet]) {
     console.warn(`Icon set ${iconSet} not found.`);
@@ -52,18 +58,18 @@ export async function getIcon(
       {
         style: {
           backgroundColor: style?.iconBgColor || "white",
-          borderRadius: style?.containerWidth
-            ? style.containerWidth / 10
+          borderRadius: containerWidth
+            ? containerWidth / 10
             : text
-              ? "24px"
+              ? 24 * scale
               : "50%",
-          padding: text ? 2 : 0,
-          height: text ? "auto" : (style?.iconSize || 20) * 1.4,
-          width: style?.containerWidth
-            ? style.containerWidth
+          padding: text ? 2 * scale : 0,
+          height: text ? "auto" : (style?.iconSize || 20) * 1.4 * scale,
+          width: containerWidth
+            ? containerWidth
             : text
-              ? 80
-              : (style?.iconSize || 20) * 1.4,
+              ? 80 * scale
+              : (style?.iconSize || 20) * 1.4 * scale,
           display: "flex",
           alignItems: "center",
           borderColor: style?.borderColor
@@ -82,7 +88,7 @@ export async function getIcon(
         IconComp &&
           React.createElement(IconComp, {
             key: "icon",
-            size: style?.iconSize || 14,
+            size: (style?.iconSize || 14) * scale,
             color: style?.iconColor
               ? style.iconColor
               : isUnderConstruction
@@ -94,14 +100,14 @@ export async function getIcon(
               Flex,
               {
                 key: "text-container",
-                style: { marginLeft: 2 },
+                style: { marginLeft: 2 * scale },
               },
               React.createElement(
                 Typography.Text,
                 {
                   key: "text",
                   style: {
-                    fontSize: FONT_SIZE.SUB_TEXT,
+                    fontSize: FONT_SIZE.SUB_TEXT * scale,
                     fontWeight: 500,
                     color: style?.iconColor || COLORS.textColorDark,
                   },

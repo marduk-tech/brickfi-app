@@ -19,6 +19,8 @@ export interface MarkerIconProps {
   containerWidth?: number;
   isUnderConstruction?: boolean;
   bounce?: boolean;
+  /** Shrinks/grows the whole marker - icon, label text, width, padding (1 = as is). */
+  scale?: number;
 }
 
 /**
@@ -43,20 +45,27 @@ export function MarkerIcon({
   containerWidth,
   isUnderConstruction = false,
   bounce = false,
+  scale = 1,
 }: MarkerIconProps) {
   const effectiveIconColor =
     iconColor ?? (isUnderConstruction ? COLORS.yellowIdentifier : COLORS.textColorDark);
   const effectiveBorderColor =
     borderColor ?? (isUnderConstruction ? COLORS.yellowIdentifier : COLORS.borderColorDark);
 
-  const dim = (iconSize || 20) * 1.4;
+  const scaledIconSize = (iconSize || 20) * scale;
+  const scaledWidth = containerWidth ? containerWidth * scale : undefined;
+  const dim = scaledIconSize * 1.4;
 
   const containerStyle: React.CSSProperties = {
     backgroundColor: iconBgColor,
-    borderRadius: containerWidth ? containerWidth / 10 : label ? "24px" : "50%",
-    padding: label ? 2 : 4,
+    borderRadius: scaledWidth
+      ? scaledWidth / 10
+      : label
+        ? 24 * scale
+        : "50%",
+    padding: (label ? 2 : 4) * scale,
     height: label ? "auto" : dim,
-    width: containerWidth ?? (label ? 80 : dim),
+    width: scaledWidth ?? (label ? 80 * scale : dim),
     display: "flex",
     alignItems: "center",
     borderColor: effectiveBorderColor,
@@ -75,14 +84,14 @@ export function MarkerIcon({
       <DynamicReactIcon
         iconName={iconName}
         iconSet={iconSet}
-        size={iconSize}
+        size={iconSize * scale}
         color={effectiveIconColor}
       />
       {label && (
         <span
           style={{
-            marginLeft: 2,
-            fontSize: FONT_SIZE.SUB_TEXT,
+            marginLeft: 2 * scale,
+            fontSize: FONT_SIZE.SUB_TEXT * scale,
             fontWeight: 500,
             color: effectiveIconColor,
           }}

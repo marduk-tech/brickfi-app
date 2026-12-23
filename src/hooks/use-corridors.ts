@@ -18,6 +18,8 @@ export function useFetchCorridors(show: IdsOrAll = "all") {
   return useQuery({
     queryKey: [queryKeys.getAllCorridors, show === "all" ? "all" : ids],
     queryFn: () => getAllCorridors(ids),
+    // deprecated corridors never show anywhere - not on maps, not in lists
+    select: (corridors) => corridors.filter((c) => !c.deprecated),
     enabled: show === "all" || !!ids?.length,
     refetchOnWindowFocus: false,
   });

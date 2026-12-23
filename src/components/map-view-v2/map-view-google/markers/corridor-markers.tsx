@@ -7,6 +7,8 @@ import { MapModalContent, MapModalGeoPosition } from "../../map-modal";
 import { MarkerIcon } from "../marker-icon";
 
 const CORRIDOR_MAX_ZOOM = 13;
+// corridor labels at 70% of the standard marker size (icon, text and width)
+const CORRIDOR_MARKER_SCALE = 0.7;
 
 interface CorridorMarkersProps {
   corridors?: any[];
@@ -100,6 +102,7 @@ export function CorridorMarkers({ corridors, openModal }: CorridorMarkersProps) 
               iconColor="white"
               borderColor={COLORS.bgColorDark}
               containerWidth={125}
+              scale={CORRIDOR_MARKER_SCALE}
             />
           </AdvancedMarker>
         );

@@ -38,6 +38,7 @@ import DynamicReactIcon, {
   IconSetKey,
 } from "../../../components/common/dynamic-react-icon";
 import ProjectImageCarousel from "./project-image-carousel";
+import IvyListingGalleryModal from "./ivy-listing-gallery-modal";
 import GradientBar from "@/components/common/grading-bar";
 import styles from "./brick-chat-results.module.css";
 import { useDevice } from "@/hooks/use-device";
@@ -216,6 +217,7 @@ const MetaTag = ({
   bgColor,
   icon,
   style,
+  onClick,
 }: {
   label?: string;
   color?: string;
@@ -223,11 +225,14 @@ const MetaTag = ({
   // drawn in the tag's own text color
   icon?: { iconSet: IconSetKey; iconName: string };
   style?: React.CSSProperties;
+  onClick?: (e: React.MouseEvent) => void;
 }) =>
   label ? (
     <Tag
       color={color}
+      onClick={onClick}
       style={{
+        cursor: onClick ? "pointer" : undefined,
         borderRadius: 8,
         fontSize: FONT_SIZE.NOTE,
         // antd's Tag line-height (20px) is what sets its height, not padding
@@ -317,6 +322,10 @@ export default function BrickChatResults({
   const updateUser = useUpdateUserMutation({ userId: user?._id || "" });
   const [messageApi, contextHolder] = message.useMessage();
   const [modal, modalContextHolder] = Modal.useModal();
+
+  // project whose Ivy Homes listing photos are open (see the status tag)
+  const [ivyGalleryProject, setIvyGalleryProject] =
+    useState<ProjectResult | null>(null);
 
   const [savedIds, setSavedIds] = useState<string[]>(() =>
     getDefaultCollectionIds(user),
@@ -596,7 +605,7 @@ export default function BrickChatResults({
                       fontSize: FONT_SIZE.HEADING_4 * (isMobile ? 1.2 : 1),
                       color: COLORS.textColorDark,
                       padding: "4px 4px",
-                      fontWeight: 500
+                      fontWeight: 500,
                     }}
                     ellipsis={{ tooltip: project.projectName }}
                   >
@@ -702,210 +711,217 @@ export default function BrickChatResults({
     >
       {contextHolder}
       {modalContextHolder}
+      <IvyListingGalleryModal
+        projectId={ivyGalleryProject?.projectId || null}
+        projectName={ivyGalleryProject?.projectName}
+        onClose={() => setIvyGalleryProject(null)}
+      />
       {orderResults(results, skipSort).map((project) => {
         // no one-liner in a list of 3+ projects: the ratings grid is hidden
         // too (see below), so the card shrinks to a narrow 175px
         const compactCard =
           (skipOneLiner || !project.oneLiner) && results.length > 2;
         return (
-        <Flex style={{ width: compactCard ? 175 : isMobile ? 300 : 225 }}>
-          <Card
-            hoverable
-            style={{
-              width: compactCard ? 175 : isMobile ? 250 : 225,
-              borderRadius: 12,
-              // column so the body fills the card - the row stretches every
-              // card to the tallest one, and the action row below is pinned
-              // to the bottom however tall the one-liner is
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-              margin: "8px 0",
-              border: `0.5px solid ${COLORS.borderColor}`,
-            }}
-            styles={{
-              body: {
-                padding: 0,
-                flex: 1,
+          <Flex style={{ width: compactCard ? 175 : isMobile ? 300 : 225 }}>
+            <Card
+              hoverable
+              style={{
+                width: compactCard ? 175 : isMobile ? 250 : 225,
+                borderRadius: 12,
+                // column so the body fills the card - the row stretches every
+                // card to the tallest one, and the action row below is pinned
+                // to the bottom however tall the one-liner is
                 display: "flex",
                 flexDirection: "column",
-              },
-            }}
-            cover={
-              <div
-                style={{
-                  height: isMobile ? 125: 100,
-                  width: "100%",
-                  backgroundColor: COLORS.bgColor,
-                  position: "relative",
-                  overflow: "hidden",
-                }}
-              >
-                {project.projectImages?.length ? (
-                  <ProjectImageCarousel
-                    images={project.projectImages}
-                    alt={project.projectName}
-                  />
-                ) : project.projectImage ? (
-                  <img
-                    src={project.projectImage}
-                    alt={project.projectName}
+                overflow: "hidden",
+                margin: "8px 0",
+                border: `0.5px solid ${COLORS.borderColor}`,
+              }}
+              styles={{
+                body: {
+                  padding: 0,
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                },
+              }}
+              cover={
+                <div
+                  style={{
+                    height: isMobile ? 125 : 100,
+                    width: "100%",
+                    backgroundColor: COLORS.bgColor,
+                    position: "relative",
+                    overflow: "hidden",
+                  }}
+                >
+                  {project.projectImages?.length ? (
+                    <ProjectImageCarousel
+                      images={project.projectImages}
+                      alt={project.projectName}
+                    />
+                  ) : project.projectImage ? (
+                    <img
+                      src={project.projectImage}
+                      alt={project.projectName}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  ) : (
+                    <Flex
+                      justify="center"
+                      align="center"
+                      style={{ height: "100%", color: COLORS.textColorLight }}
+                    >
+                      <Typography.Text type="secondary">
+                        No Image
+                      </Typography.Text>
+                    </Flex>
+                  )}
+                  <MetaTag
+                    label={getMatchConfig(project)?.label}
+                    color={getMatchConfig(project)?.color}
+                    bgColor="white"
                     style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
+                      position: "absolute",
+                      top: 6,
+                      right: 6,
+                      margin: 0,
+                      zIndex: 1,
                     }}
                   />
-                ) : (
-                  <Flex
-                    justify="center"
-                    align="center"
-                    style={{ height: "100%", color: COLORS.textColorLight }}
-                  >
-                    <Typography.Text type="secondary">No Image</Typography.Text>
-                  </Flex>
-                )}
-                <MetaTag
-                  label={getMatchConfig(project)?.label}
-                  color={getMatchConfig(project)?.color}
-                  bgColor="white"
+                </div>
+              }
+            >
+              <Flex style={{ padding: 4, flex: 1 }} gap={0} vertical>
+                <Flex
                   style={{
-                    position: "absolute",
-                    top: 6,
-                    right: 6,
-                    margin: 0,
-                    zIndex: 1,
+                    width: "100%",
+                    overflowX: "scroll",
+                    scrollbarWidth: "none",
                   }}
-                />
-              </div>
-            }
-          >
-            <Flex style={{ padding: 4, flex: 1 }} gap={0} vertical>
-              <Flex
-                style={{
-                  width: "100%",
-                  overflowX: "scroll",
-                  scrollbarWidth: "none",
-                }}
-              >
-                <MetaTag
-                  label={project.projectMicroPocket || project.projectCorridor}
-                  icon={{ iconSet: "ri", iconName: "RiRoadMapLine" }}
-                  style={{ marginTop: 8, fontSize: FONT_SIZE.NOTE * (isMobile ? 1.2 : 1) }}
-                />
-                {(() => {
-                  const status = computeProjectStatusFromTimelines(
-                    project.projectTimelines,
-                  );
-                  return status ? (
-                    <MetaTag
-                      label={status}
-                      icon={PROJECT_STATUS_CONFIG[status]}
-                      style={{ marginTop: 8, fontSize: FONT_SIZE.NOTE * (isMobile ? 1.2 : 1) }}
-                    />
-                  ) : null;
-                })()}
-              </Flex>
-              <Typography.Text
-                style={{
-                  fontSize: FONT_SIZE.HEADING_4 * (isMobile ? 1.1 : 1),
-                  color: COLORS.textColorDark,
-                  fontWeight: 500,
-                }}
-                ellipsis={{ tooltip: project.projectName }}
-              >
-                {project.projectName}
-              </Typography.Text>
-              {/* home type + price range - only when there's no one-liner
-                  below to fill the space (same line as the minimal card) */}
-              {(skipOneLiner || !project.oneLiner) &&
-              getHomeTypeAndPrice(project) ? (
+                >
+                  <MetaTag
+                    label={
+                      project.projectMicroPocket || project.projectCorridor
+                    }
+                    icon={{ iconSet: "ri", iconName: "RiRoadMapLine" }}
+                    style={{
+                      marginTop: 8,
+                      fontSize: FONT_SIZE.NOTE * (isMobile ? 1.2 : 1),
+                    }}
+                  />
+                  {(() => {
+                    const status = computeProjectStatusFromTimelines(
+                      project.projectTimelines,
+                    );
+                    // listed on Ivy Homes: blue, and a click shows the
+                    // listings' photos (IvyListingGalleryModal)
+                    const onIvy = !!project.inventoryStatus?.ivyListingId;
+                    if (!status) return null;
+                    const tag = (
+                      <MetaTag
+                        label={status}
+                        icon={PROJECT_STATUS_CONFIG[status]}
+                        bgColor={onIvy ? COLORS.primaryColor : undefined}
+                        onClick={
+                          onIvy &&
+                          user?._id &&
+                          ["admin", "member"].includes(user.role || "")
+                            ? (e) => {
+                                // cards are wrapped in a Link - don't navigate
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIvyGalleryProject(project);
+                              }
+                            : undefined
+                        }
+                        style={{
+                          marginTop: 8,
+                          fontSize: FONT_SIZE.NOTE * (isMobile ? 1.2 : 1),
+                          ...(onIvy ? { color: "white" } : {}),
+                        }}
+                      />
+                    );
+                    return onIvy ? (
+                      <Tooltip title="See photos of the listings on Ivy Homes">
+                        {tag}
+                      </Tooltip>
+                    ) : (
+                      tag
+                    );
+                  })()}
+                </Flex>
                 <Typography.Text
                   style={{
-                    fontSize: FONT_SIZE.SUB_TEXT * (isMobile ? 1.15 : 1),
-                    color: COLORS.textColorMedium,
-                    marginBottom: 8,
+                    fontSize: FONT_SIZE.HEADING_4 * (isMobile ? 1.1 : 1),
+                    color: COLORS.textColorDark,
+                    fontWeight: 500,
                   }}
-                  ellipsis={{ tooltip: getHomeTypeAndPrice(project) }}
+                  ellipsis={{ tooltip: project.projectName }}
                 >
-                  {getHomeTypeAndPrice(project)}
+                  {project.projectName}
                 </Typography.Text>
-              ) : null}
-              {/* pillar ratings - same as the minimal (pinned) card, and
+                {/* home type + price range - only when there's no one-liner
+                  below to fill the space (same line as the minimal card) */}
+                {(skipOneLiner || !project.oneLiner) &&
+                getHomeTypeAndPrice(project) ? (
+                  <Typography.Text
+                    style={{
+                      fontSize: FONT_SIZE.SUB_TEXT * (isMobile ? 1.15 : 1),
+                      color: COLORS.textColorMedium,
+                      marginBottom: 8,
+                    }}
+                    ellipsis={{ tooltip: getHomeTypeAndPrice(project) }}
+                  >
+                    {getHomeTypeAndPrice(project)}
+                  </Typography.Text>
+                ) : null}
+                {/* pillar ratings - same as the minimal (pinned) card, and
                   likewise only in place of the one-liner; only for short
                   lists (up to 2 projects), where there's room to compare */}
-              {(skipOneLiner || !project.oneLiner) && !compactCard ? (
-                <ScoreRatingsGrid
-                  scoreRatings={project.scoreRatings}
-                  fontScale={isMobile ? 1.15 : 1}
-                  style={{ marginBottom: 8 }}
-                />
-              ) : null}
+                {(skipOneLiner || !project.oneLiner) && !compactCard ? (
+                  <ScoreRatingsGrid
+                    scoreRatings={project.scoreRatings}
+                    fontScale={isMobile ? 1.15 : 1}
+                    style={{ marginBottom: 8 }}
+                  />
+                ) : null}
 
-              {!skipOneLiner && project.oneLiner && (
-                <Typography.Paragraph
-                  style={{
-                    fontSize: FONT_SIZE.SUB_TEXT * (isMobile ? 1.15 : 1),
-                    color: COLORS.textColorLight,
-                    lineHeight: "130%",
-                    borderRadius: 4,
-                    marginTop: 0,
-                    marginBottom: 8,
-                    fontWeight: 400,
-                    cursor: "pointer",
-                  }}
-                  ellipsis={{
-                    rows: 4,
-                    tooltip: parseOneLiner(project.oneLiner).text,
-                  }}
-                  onClick={(e) => handleShowOneLiner(e, project)}
-                >
-                  {parseOneLiner(project.oneLiner).text}
-                </Typography.Paragraph>
-              )}
-              <Flex
-                style={{ width: "100%", marginTop: "auto", paddingTop: 8 }}
-                gap={8 * (isMobile ? 1.2 : 1)}
-              >
-                {project.lvnzyProjectId && (
-                  <Tooltip title={saveTooltip(project.lvnzyProjectId)}>
-                    <Flex
-                      align="center"
-                      justify="center"
-                      onClick={(e) => handleToggleSave(e, project)}
-                      style={{
-                        width: 20 * (isMobile ? 1.2 : 1),
-                        height: 20 * (isMobile ? 1.2 : 1),
-                        flexShrink: 0,
-                        borderRadius: "50%",
-                        backgroundColor: "rgba(255, 255, 255, 0.9)",
-                        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <DynamicReactIcon
-                        iconName={
-                          savedIds.includes(project.lvnzyProjectId)
-                            ? "MdFavorite"
-                            : "MdFavoriteBorder"
-                        }
-                        iconSet="md"
-                        size={16 * (isMobile ? 1.15 : 1)}
-                        color={COLORS.primaryColor}
-                      />
-                    </Flex>
-                  </Tooltip>
+                {!skipOneLiner && project.oneLiner && (
+                  <Typography.Paragraph
+                    style={{
+                      fontSize: FONT_SIZE.SUB_TEXT * (isMobile ? 1.15 : 1),
+                      color: COLORS.textColorLight,
+                      lineHeight: "130%",
+                      borderRadius: 4,
+                      marginTop: 0,
+                      marginBottom: 8,
+                      fontWeight: 400,
+                      cursor: "pointer",
+                    }}
+                    ellipsis={{
+                      rows: 4,
+                      tooltip: parseOneLiner(project.oneLiner).text,
+                    }}
+                    onClick={(e) => handleShowOneLiner(e, project)}
+                  >
+                    {parseOneLiner(project.oneLiner).text}
+                  </Typography.Paragraph>
                 )}
-
-                {/* hidden without a handler - e.g. the card in a map marker's popup (BrickMapChat), where it's already on the map */}
-                {onLocateProject &&
-                  project.projectLocation?.lat &&
-                  project.projectLocation?.lng && (
-                    <Tooltip title="Locate on map">
+                <Flex
+                  style={{ width: "100%", marginTop: "auto", paddingTop: 8 }}
+                  gap={8 * (isMobile ? 1.2 : 1)}
+                >
+                  {project.lvnzyProjectId && (
+                    <Tooltip title={saveTooltip(project.lvnzyProjectId)}>
                       <Flex
                         align="center"
                         justify="center"
-                        onClick={(e) => handleLocateOnMap(e, project)}
+                        onClick={(e) => handleToggleSave(e, project)}
                         style={{
                           width: 20 * (isMobile ? 1.2 : 1),
                           height: 20 * (isMobile ? 1.2 : 1),
@@ -917,80 +933,113 @@ export default function BrickChatResults({
                         }}
                       >
                         <DynamicReactIcon
-                          iconName="IoLocateOutline"
-                          iconSet="io5"
-                          size={18 * (isMobile ? 1.15 : 1)}
+                          iconName={
+                            savedIds.includes(project.lvnzyProjectId)
+                              ? "MdFavorite"
+                              : "MdFavoriteBorder"
+                          }
+                          iconSet="md"
+                          size={16 * (isMobile ? 1.15 : 1)}
                           color={COLORS.primaryColor}
                         />
                       </Flex>
                     </Tooltip>
                   )}
 
-                {project.isDeveloperPartner &&
-                  user?._id &&
-                  ["admin", "member"].includes(user.role || "") && (
-                    <Tooltip title="Brickfi Builder Buy Available">
-                      <Flex
-                        align="center"
-                        justify="center"
-                        style={{
-                          width: 20 * (isMobile ? 1.2 : 1),
-                          height: 20 * (isMobile ? 1.2 : 1),
-                          flexShrink: 0,
-                          borderRadius: "50%",
-                          backgroundColor: "rgba(255, 255, 255, 0.9)",
-                          boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
-                        }}
-                      >
-                        <DynamicReactIcon
-                          iconName="FaPeopleArrows"
-                          iconSet="fa6"
-                          size={14 * (isMobile ? 1.15 : 1)}
-                          color={COLORS.primaryColor}
-                        />
-                      </Flex>
-                    </Tooltip>
-                  )}
+                  {/* hidden without a handler - e.g. the card in a map marker's popup (BrickMapChat), where it's already on the map */}
+                  {onLocateProject &&
+                    project.projectLocation?.lat &&
+                    project.projectLocation?.lng && (
+                      <Tooltip title="Locate on map">
+                        <Flex
+                          align="center"
+                          justify="center"
+                          onClick={(e) => handleLocateOnMap(e, project)}
+                          style={{
+                            width: 20 * (isMobile ? 1.2 : 1),
+                            height: 20 * (isMobile ? 1.2 : 1),
+                            flexShrink: 0,
+                            borderRadius: "50%",
+                            backgroundColor: "rgba(255, 255, 255, 0.9)",
+                            boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <DynamicReactIcon
+                            iconName="IoLocateOutline"
+                            iconSet="io5"
+                            size={18 * (isMobile ? 1.15 : 1)}
+                            color={COLORS.primaryColor}
+                          />
+                        </Flex>
+                      </Tooltip>
+                    )}
 
-                {onSelectProject && (
-                  <Flex
-                    id="project-details"
-                    align="center"
-                    justify="center"
-                    onClick={(e) => {
-                      // cards are wrapped in a Link - don't navigate on icon click
-                      e.preventDefault();
-                      e.stopPropagation();
-                      openBrick360(project, "card");
-                    }}
-                    style={{
-                      height: 24,
-                      marginLeft: "auto",
-                      flexShrink: 0,
-                      padding: "2px 4px",
-                      borderRadius: 4,
-                      backgroundColor: COLORS.textColorDark,
-                      boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
-                      cursor: "pointer",
-                      color: "white",
-                      fontSize: FONT_SIZE.SUB_TEXT,
-                      marginRight: 4,
-                      marginBottom: 4,
-                    }}
-                  >
-                    {/* <DynamicReactIcon
+                  {project.isDeveloperPartner &&
+                    user?._id &&
+                    ["admin", "member"].includes(user.role || "") && (
+                      <Tooltip title="Brickfi Assist Available">
+                        <Flex
+                          align="center"
+                          justify="center"
+                          style={{
+                            width: 20 * (isMobile ? 1.2 : 1),
+                            height: 20 * (isMobile ? 1.2 : 1),
+                            flexShrink: 0,
+                            borderRadius: "50%",
+                            backgroundColor: "rgba(255, 255, 255, 0.9)",
+                            boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
+                          }}
+                        >
+                          <DynamicReactIcon
+                            iconName="FaPeopleArrows"
+                            iconSet="fa6"
+                            size={14 * (isMobile ? 1.15 : 1)}
+                            color={COLORS.primaryColor}
+                          />
+                        </Flex>
+                      </Tooltip>
+                    )}
+
+                  {onSelectProject && (
+                    <Flex
+                      id="project-details"
+                      align="center"
+                      justify="center"
+                      onClick={(e) => {
+                        // cards are wrapped in a Link - don't navigate on icon click
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openBrick360(project, "card");
+                      }}
+                      style={{
+                        height: 24,
+                        marginLeft: "auto",
+                        flexShrink: 0,
+                        padding: "2px 4px",
+                        borderRadius: 4,
+                        backgroundColor: COLORS.textColorDark,
+                        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
+                        cursor: "pointer",
+                        color: "white",
+                        fontSize: FONT_SIZE.SUB_TEXT,
+                        marginRight: 4,
+                        marginBottom: 4,
+                      }}
+                    >
+                      {/* <DynamicReactIcon
                       iconName={project.projectStatus === "report-verified" ? "TbView360Number": "BiDetail"}
                       iconSet={project.projectStatus === "report-verified" ? "tb": "bi"}
                       size={18}
                       color={project.projectStatus === "report-verified" ? "white": COLORS.primaryColor}
                     /> */}
-                    360 Details
-                  </Flex>
-                )}
+                      360 Details
+                    </Flex>
+                  )}
+                </Flex>
               </Flex>
-            </Flex>
-          </Card>
-        </Flex>
+            </Card>
+          </Flex>
         );
       })}
     </Flex>
