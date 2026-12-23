@@ -6,7 +6,7 @@ import {
   LoadingOutlined,
 } from "@ant-design/icons";
 import { Badge, Collapse, Flex, Typography } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader } from "@/components/common/loader";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import BrickChatResults from "./brick-chat-results";
@@ -46,6 +46,10 @@ export default function PinnedProjectResults({
   // Open whenever the page is opened - collapsed only by the user, by
   // selecting a project (collapseOnSelect) or by "New chat" (collapseSignal)
   const [expanded, setExpanded] = useState(true);
+
+  // savedLvnzyProjects keeps the newest pin first (see
+  // addProjectToDefaultCollection) - shown in reverse, oldest first
+  const displayResults = useMemo(() => [...results].reverse(), [results]);
 
   // bumped by the parent on every "New chat" - 0 on page load, so the
   // initial open state is left alone
@@ -185,7 +189,7 @@ export default function PinnedProjectResults({
               />
             ) : (
               <BrickChatResults
-                results={results}
+                results={displayResults}
                 onLocateProject={onLocateProject}
                 onSelectProject={onSelectProject}
                 selectedProjectId={selectedProjectId}
