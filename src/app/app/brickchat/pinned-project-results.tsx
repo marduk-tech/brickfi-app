@@ -43,9 +43,10 @@ export default function PinnedProjectResults({
   collapseOnSelect,
   collapseSignal,
 }: PinnedProjectResultsProps) {
-  // Open whenever the page is opened - collapsed only by the user, by
-  // selecting a project (collapseOnSelect) or by "New chat" (collapseSignal)
-  const [expanded, setExpanded] = useState(true);
+  // Closed whenever the page is opened - opened only by the user; selecting
+  // a project (collapseOnSelect) or "New chat" (collapseSignal) closes it
+  // again
+  const [expanded, setExpanded] = useState(false);
 
   // savedLvnzyProjects keeps the newest pin first (see
   // addProjectToDefaultCollection) - shown in reverse, oldest first

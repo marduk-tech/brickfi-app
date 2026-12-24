@@ -117,7 +117,13 @@ const getMapConfig = (
   lvnzyProject: LvnzyProject,
 ): PillarMapConfig => {
   const categories = DATA_POINT_CATEGORIES[dataPointKey] || [];
-  return { categories, drivers: driversOfCategories(lvnzyProject, categories) };
+  // drivers are already narrowed to the data point's categories - passing
+  // the categories too would have the map show only the first category's
+  // first driver type (see useMapFilters), e.g. schools but not workplaces
+  return {
+    categories: [],
+    drivers: driversOfCategories(lvnzyProject, categories),
+  };
 };
 
 export const LocationPillar = forwardRef<any, PillarProps>((props, ref) => {
