@@ -48,17 +48,16 @@ const PILLAR_TABS = Object.keys(BRICK360_CATEGORY)
   .filter((t): t is NonNullable<typeof t> => !!t);
 const PILLAR_KEYS = PILLAR_TABS.map((t) => t.key);
 
-const HIGHLIGHTS_TAB_KEY = "highlights";
 const UNITS_TAB_KEY = "units";
 const TIMELINE_TAB_KEY = "timeline";
 const FAQ_TAB_KEY = "faq";
 
 export type Brick360Faq = { question: string; answer: string }[];
 
-// Display order of the tab row - tabs a project has no data for (Highlights,
-// Timeline, FAQ) are simply skipped; a tab key not listed here would go last.
+// Display order of the tab row - tabs a project has no data for (Timeline,
+// FAQ) are simply skipped; a tab key not listed here would go last. The
+// highlights aren't a tab - they sit above the tab bar (Brick360Highlights).
 const TAB_ORDER = [
-  HIGHLIGHTS_TAB_KEY,
   UNITS_TAB_KEY,
   BRICK360_CATEGORY.property,
   BRICK360_CATEGORY.financials,
@@ -291,30 +290,14 @@ export function Brick360Inline({
     (q) => q?.question && q?.answer,
   );
 
-  const [selectedTabKey, setSelectedTabKey] =
-    useState<string>(HIGHLIGHTS_TAB_KEY);
-  const tabKeyInitialized = useRef(false);
+  const [selectedTabKey, setSelectedTabKey] = useState<string>(
+    TAB_ORDER[0],
+  );
 
   const hasTimeline = useMemo(
     () => buildTimelineEvents(lvnzyProject).events.length > 0,
     [lvnzyProject],
   );
-
-  const hasHighlights = !!(
-    lvnzyProject?.score?.summary &&
-    (lvnzyProject.score.summary.pros || lvnzyProject.score.summary.cons)
-  );
-
-  useEffect(() => {
-    if (lvnzyProject && !tabKeyInitialized.current) {
-      tabKeyInitialized.current = true;
-      setSelectedTabKey(
-        // no highlights: next tab in TAB_ORDER (Floorplans, always present)
-        hasHighlights ? HIGHLIGHTS_TAB_KEY : UNITS_TAB_KEY,
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lvnzyProject]);
 
   const tabButtons: {
     key: string;
@@ -322,16 +305,6 @@ export function Brick360Inline({
     iconName: string;
     iconSet: any;
   }[] = [
-    ...(hasHighlights
-      ? [
-          {
-            key: HIGHLIGHTS_TAB_KEY,
-            label: "Highlights",
-            iconName: "AiFillStar",
-            iconSet: "ai",
-          },
-        ]
-      : []),
     ...PILLAR_TABS,
     {
       key: UNITS_TAB_KEY,
@@ -481,7 +454,7 @@ export function Brick360Inline({
           gap={4}
           style={{
             padding:
-              isActive && selectedTabKey !== HIGHLIGHTS_TAB_KEY && categoryScore
+              isActive && categoryScore
                 ? "0px 0 0px 8px"
                 : "2px 8px",
           }}
@@ -518,11 +491,7 @@ export function Brick360Inline({
         </Flex>
       ),
       children:
-        tab.key === HIGHLIGHTS_TAB_KEY ? (
-          <div style={{ padding: "0 8px" }}>
-            <Brick360Highlights lvnzyProject={lvnzyProject} vertical />
-          </div>
-        ) : PILLAR_KEYS.includes(tab.key) ? (
+        PILLAR_KEYS.includes(tab.key) ? (
           <Brick360Pillar
             onOpenGallery={openGallery}
             lvnzyProject={lvnzyProject}
@@ -654,6 +623,12 @@ export function Brick360Inline({
         </div>
       ) : null}
       <ProjectHeader lvnzyProject={lvnzyProject} />
+
+      {/* pros/cons cards - a scrolling strip right above the tab bar (it
+          renders nothing for a project without highlights) */}
+      <div style={{ padding: "0 8px" }}>
+        <Brick360Highlights lvnzyProject={lvnzyProject} />
+      </div>
 
    
 

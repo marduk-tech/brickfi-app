@@ -2,59 +2,61 @@
 
 import { Flex } from "antd";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
-import DynamicReactIcon, {
-  IconSetKey,
-} from "@/components/common/dynamic-react-icon";
+import {
+  FlippingIcon,
+  FlippingIcons,
+} from "@/components/common/flipping-icons";
 
 interface StaticQueriesProps {
   /** Disables clicking while a search is already in flight - matches the sample-prompts tags' own chatLoading guard in brickchat-client.tsx. */
   disabled?: boolean;
+  /** stack the two cards instead of placing them side by side */
+  isMobile?: boolean;
   onSelect: (query: string) => void;
 }
 
-// Icons follow the same style as SAMPLE_QUERIES on the landing page
-// (custom-pages/landing/brick-chat-v2.tsx).
-const SAMPLE_PROMPTS: {
-  text: string;
-  icons: { iconName: string; iconSet: IconSetKey }[];
+// Icons follow the same style as SAMPLE_QUERIES / FlippingIcons on the
+// landing page (custom-pages/landing/brick-chat-v2.tsx); they flip, two at a
+// time, next to each card's title.
+const QUERY_CARDS: {
+  title: string;
+  icons: FlippingIcon[];
+  prompts: string[];
 }[] = [
   {
-    text: "3BHK near a forest in Electronic City under 2.5 crore",
+    title: "Find Me A Home",
     icons: [
       { iconName: "MdHome", iconSet: "md" },
       { iconName: "PiTree", iconSet: "pi" },
-    ],
-  },
-  {
-    text: "4BHK under 3 crore with lake facing views in East Bangalore",
-    icons: [
       { iconName: "MdLandscape", iconSet: "md" },
       { iconName: "MdLocationOn", iconSet: "md" },
-    ],
-  },
-  {
-    text: "Where in Bangalore I can find best rental yield?",
-    icons: [
-      { iconName: "MdHome", iconSet: "md" },
       { iconName: "PiCurrencyInr", iconSet: "pi" },
     ],
+    prompts: [
+      "3BHK near a forest in Electronic City under 2.5 crore",
+      "4BHK under 3 crore with lake facing views in East Bangalore",
+    ],
   },
   {
-    text: "Show me detailed report for Prestige Southern Star",
+    title: "Assess or Evaluate",
     icons: [
       { iconName: "PiKey", iconSet: "pi" },
       { iconName: "PiCurrencyInr", iconSet: "pi" },
+      { iconName: "PiBuildings", iconSet: "pi" },
+      { iconName: "PiChartLineUp", iconSet: "pi" },
+      { iconName: "MdVerified", iconSet: "md" },
     ],
+    prompts: ["Evaluate rental yield for Prestige Southern Star ? ",  "Where in Bangalore I can find best rental yield?",],
   },
 ];
 
-// 2x2 grid of pre-written queries - each one just fills the search box and
-// submits it (see onSelect in brickchat-client.tsx). Kept as its own
-// component since it's rendered unconditionally right after the welcome
-// message (see showWelcome there), independent of the chatThreads-driven
-// sample-prompts fallback further down the same screen.
+// Two cards - "Find Me A Home" and "Assess a Project" - each listing its
+// pre-written queries; clicking one just fills the search box and submits it
+// (see onSelect in brickchat-client.tsx). Rendered right after the welcome
+// message (see BrickchatLanding).
 export default function StaticQueries({
   disabled,
+  isMobile,
   onSelect,
 }: StaticQueriesProps) {
   return (
@@ -62,56 +64,66 @@ export default function StaticQueries({
       style={{
         width: "100%",
         display: "grid",
-        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-        // equal-height rows, sized to the tallest card
-        gridAutoRows: "1fr",
-        gap: 8,
+        gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
+        alignItems: "start",
+        gap: 12,
       }}
     >
-      {SAMPLE_PROMPTS.map((q) => (
-        <button
-          key={q.text}
-          type="button"
-          disabled={disabled}
-          onClick={() => onSelect(q.text)}
+      {QUERY_CARDS.map((card) => (
+        <Flex
+          key={card.title}
+          vertical
+          gap={8}
           style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            gap: 8,
-            padding: "10px 12px",
+            padding: 12,
             borderRadius: 16,
-            border: "none",
             backgroundColor: "white",
             boxShadow: "0 2px 8px rgba(0, 0, 0, 0.06)",
-            color: COLORS.textColorDark,
-            fontSize: FONT_SIZE.PARA,
-            lineHeight: "130%",
-            textAlign: "left",
-            cursor: disabled ? "not-allowed" : "pointer",
           }}
         >
-          <Flex gap={4}>
-            {q.icons.map((icon) => (
-              <Flex
-                key={`${icon.iconSet}-${icon.iconName}`}
-                style={{
-                  backgroundColor: COLORS.LANDING.PINK,
-                  borderRadius: "50%",
-                  padding: 3,
-                }}
-              >
-                <DynamicReactIcon
-                  iconName={icon.iconName}
-                  iconSet={icon.iconSet}
-                  size={12}
-                  color="white"
-                />
-              </Flex>
-            ))}
+          <Flex align="center" gap={8}>
+            
+            <span
+              style={{
+                fontSize: FONT_SIZE.HEADING_2,
+                fontWeight: 300,
+                color: COLORS.textColorMedium,
+                textAlign: "left",
+              }}
+            >
+              {card.title}
+            </span>
+            <Flex style={{marginLeft: "auto"}}>
+            <FlippingIcons
+              icons={card.icons}
+              count={2}
+              size={18}
+              color={COLORS.LANDING.PINK}
+              circled={false}
+            /></Flex>
           </Flex>
-          {q.text}
-        </button>
+          {card.prompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={disabled}
+              onClick={() => onSelect(prompt)}
+              style={{
+                padding: "8px 10px",
+                borderRadius: 12,
+                border: "none",
+                backgroundColor: COLORS.LANDING.PINK,
+                color: "white",
+                fontSize: FONT_SIZE.PARA,
+                lineHeight: "130%",
+                textAlign: "left",
+                cursor: disabled ? "not-allowed" : "pointer",
+              }}
+            >
+              {prompt}
+            </button>
+          ))}
+        </Flex>
       ))}
     </div>
   );

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brickfi brand navy (site theme-color) -->
+    <color name="brand_navy">#2E3E4E</color>
+</resources>

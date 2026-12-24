@@ -5,10 +5,12 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // The app is SSR/dynamic (Next server, middleware, dynamic routes), so the native
 // shell loads the hosted site instead of a static export. src/middleware.ts keeps
 // the WebView confined to /app based on the appended user agent below.
-const APP_URL = process.env.CAP_SERVER_URL || "https://app-staging.brickfi.in";
+// Production by default (the app opens on https://www.brickfi.in/app); for a
+// staging build: CAP_SERVER_URL=https://app-staging.brickfi.in npm run android:sync
+const APP_URL = process.env.CAP_SERVER_URL || "https://www.brickfi.in";
 
-// TODO(placeholder): brand colours for status bar / splash
-const BRAND_COLOR = "#38b6ff";
+// Brand navy - matches the site's theme-color and the in-app browser toolbar
+const BRAND_COLOR = "#2E3E4E";
 const SPLASH_BACKGROUND = "#FFFFFF";
 
 const config: CapacitorConfig = {
@@ -35,6 +37,13 @@ const config: CapacitorConfig = {
       backgroundColor: SPLASH_BACKGROUND,
       showSpinner: false,
     },
+    // Android 15+ draws edge to edge: the WebView is padded clear of the
+    // system bars (the site's last viewport tag has no viewport-fit=cover) and
+    // the strips behind them show the window background (styles.xml)
+    SystemBars: {
+      style: "DARK", // light icons, for the navy bars
+    },
+    // Android 14 and older
     StatusBar: {
       overlaysWebView: false,
       style: "DARK", // light text, for a dark background

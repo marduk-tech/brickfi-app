@@ -201,6 +201,11 @@ export const useMapFilters = (
           new Set(drivers.map((d) => d.driver)),
         );
         setDriverFilters(uniqueDriverTypes);
+        // no categories = show every supplied driver: drop any filter left
+        // from an earlier categories set (e.g. a Brick360 pillar's "See All
+        // on Map" picking "metro"), which would otherwise hide each driver
+        // of another type - e.g. a single place chip's road
+        setSelectedDriverFilter(undefined);
       }
     }
   }, [drivers, categories, selectedCategory, hasCategories, findValidFilter]);

@@ -11,6 +11,7 @@ import type { LvnzyProject } from "../../../types/LvnzyProject";
 import type { PillarMapConfig } from "./brick360/tabs";
 import type { ProjectResult } from "./brickchat-client";
 import type { ReferredPricingComp } from "./referred-location-chips";
+import { getPrimaryHomeType } from "../../../libs/home-type-icons";
 const MapViewWrapper = dynamic(
   () => import("@/components/map-view-v2/map-view-google/map-view-wrapper"),
   { ssr: false },
@@ -20,6 +21,10 @@ const MapViewV2 = dynamic(
   () => import("../../../components/map-view-v2/map-view-v2"),
   { ssr: false },
 );
+
+// more projects than this on the map and markers switch from name labels to
+// home-type icons (see projectMarkers)
+const MAX_NAMED_MARKERS = 20;
 
 const EXCLUDED_CATEGORIES = ["surroundings", "conveniences", "growth potential"];
 
@@ -111,20 +116,26 @@ export function BrickMapChat({
   const onSelectProjectRef = useRef(onSelectProject);
   onSelectProjectRef.current = onSelectProject;
 
-  // Markers show the project name; clicking one opens the same card (and
-  // save / 360 Details actions) the chat's results list shows - minus
-  // locate-on-map, since it's already on the map.
+  // Markers show the project name - or, past MAX_NAMED_MARKERS projects
+  // (where name labels would overlap into a wall of text), the project's
+  // home-type icon; clicking one opens the same card (and save / 360 Details
+  // actions) the chat's results list shows - minus locate-on-map, since it's
+  // already on the map.
   const projectMarkers = useMemo<ProjectMarkerInput[]>(() => {
     const handleSelect = (project: ProjectResult) =>
       onSelectProjectRef.current?.(project);
 
-    return projects
-      .filter((p) => !!p.projectLocation?.lat && !!p.projectLocation?.lng)
+    const located = projects.filter(
+      (p) => !!p.projectLocation?.lat && !!p.projectLocation?.lng,
+    );
+    const showHomeTypeIcons = located.length > MAX_NAMED_MARKERS;
+
+    return located
       .map((p) => ({
         id: p.projectId,
         location: p.projectLocation,
-        type: "apartment",
-        name: p.projectName,
+        type: getPrimaryHomeType(p.projectHomeTypes) || "apartment",
+        name: showHomeTypeIcons ? undefined : p.projectName,
         modalContent: {
           title: p.projectName,
           content: "",
@@ -190,6 +201,7 @@ export function BrickMapChat({
               : detailSurroundingElements
           }
           projectsNearby={pillarMapConfig?.projectsNearby}
+          focusDrivers={!!pillarMapConfig?.focusDrivers}
           projectSqftPricing={pillarProjectSqftPricing}
           categories={pillarMapConfig ? pillarMapConfig.categories : allDriverCategories}
         />
@@ -208,7 +220,7 @@ export function BrickMapChat({
           projectsNearby={focusedProjectsNearby}
           focusProjectsNearby
           hideAllFilters={hideAllFilters}
-          minMapZoom={10}
+          minMapZoom={12}
           categories={Object.keys(DRIVER_CATEGORIES).filter(
             (k) => !EXCLUDED_CATEGORIES.includes(k),
           )}

@@ -123,8 +123,8 @@ const getMapConfig = (
 export const LocationPillar = forwardRef<any, PillarProps>((props, ref) => {
   const { lvnzyProject } = props;
 
-  // Same chip treatment and behaviour as ReferredLocationChips: clicking a
-  // place focuses the map on just that place (clicking it again clears it),
+  // Same chip treatment as ReferredLocationChips: clicking a place adds it
+  // to the map (clicking it again removes it) - several can be on at once,
   // with each place's own driver icon and commute time. Its details are a
   // marker click away on the map itself.
   const renderRelevantDrivers = (
@@ -153,11 +153,10 @@ export const LocationPillar = forwardRef<any, PillarProps>((props, ref) => {
             keepLabelCase: true,
           };
         })}
-        selectedKey={mapFocus.focusedKey ?? null}
+        selectedKeys={mapFocus.focusedKeys}
         onToggle={(item) => {
           const driver = drivers.find((d: any) => keyOf(d) === item.key);
           if (!driver) return;
-          // empty categories = show every supplied driver (see useMapFilters)
           mapFocus.toggleFocus(item.key, { categories: [], drivers: [driver] });
         }}
       />

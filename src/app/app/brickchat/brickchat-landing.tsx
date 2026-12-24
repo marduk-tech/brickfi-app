@@ -32,7 +32,8 @@ interface BrickchatLandingProps {
 
 // The chat panel's landing content: the advisor's collection description
 // with quick questions about the pinned projects, else the generic
-// "Welcome to Brickfi" with StaticQueries. Whether to show it at all is up to
+// "Welcome to Brickfi" above StaticQueries' "Find Me A Home" / "Assess a
+// Project" cards. Whether to show it at all is up to
 // the caller (see showLanding in brickchat-client.tsx).
 export default function BrickchatLanding({
   collectionIntro,
@@ -104,33 +105,40 @@ export default function BrickchatLanding({
   }
 
   return (
-    <Flex vertical style={{ marginTop: 32 }}>
-      <Flex vertical align="center">
+    <Flex vertical style={{ marginTop: 8 }}>
+      <Flex vertical align="flex-start">
         <Typography.Text
           style={{
             marginBottom: 0,
             fontSize: FONT_SIZE.HEADING_1,
             fontWeight: 200,
             textAlign: "left",
+            color: COLORS.textColorDark
           }}
         >
-          Welcome to Brickfi
+         Hi, I am Brickfi
         </Typography.Text>
         <Typography.Text
           style={{
             marginBottom: 24,
             fontSize: FONT_SIZE.HEADING_4,
-            color: COLORS.textColorLight,
-            textAlign: "center",
-            lineHeight: "100%",
-            maxWidth: isMobile ? "95%" : "70%",
+            color: COLORS.textColorMedium,
+            textAlign: "left",
+            lineHeight: "130%",
+            maxWidth: 500
           }}
         >
-          What would you like to ask me today ?
+          Your personal Home Buying assistant. I know Bangalore Real Estate inside out. I can help you find your dream home or just help you evaluate a property.
         </Typography.Text>
       </Flex>
 
-      {!hideQueries && <StaticQueries disabled={disabled} onSelect={onAsk} />}
+      {!hideQueries && (
+        <StaticQueries
+          disabled={disabled}
+          isMobile={isMobile}
+          onSelect={onAsk}
+        />
+      )}
 
       {onNewChat && (
         <Flex vertical gap={12}>

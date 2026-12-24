@@ -30,9 +30,12 @@ import {
   captureAnalyticsEvent,
 } from "@/libs/lvnzy-helper";
 import { ProjectPhaseTimeline } from "@/libs/project-status";
-import { getLvnzyProjectDisplayCard } from "@/queries/lvnzy-projects";
+import {
+  getDefaultMapDisplayCards,
+  getLvnzyProjectDisplayCard,
+} from "@/queries/lvnzy-projects";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
   Drawer,
@@ -550,32 +553,32 @@ export function BrickChatCore({
   const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
 
   // What the map plots: the active results list, else - before any answer
-  // has put a list on the map (or after "New chat" clears it) - the user's
-  // pinned projects, as long as there are only a few of them (a long saved
-  // list would just clutter the map). Drivers for these are fetched below
-  // exactly as for an answer's list.
-  const MAX_PINNED_ON_MAP = 10;
-  const mapProjects =
-    projectResults ??
-    (pinnedProjectResults?.length &&
-    pinnedProjectResults.length < MAX_PINNED_ON_MAP
-      ? pinnedProjectResults
-      : undefined);
+  // has put a list on the map (or after "New chat" clears it) - the default
+  // map list: the top 200 partner-developer projects completing in 2028 or
+  // later and starting at 1 crore or more (see getDefaultMapDisplayCards).
+  const { data: defaultMapProjects } = useQuery<ProjectResult[], Error>({
+    queryKey: ["default-map-display-cards"],
+    queryFn: getDefaultMapDisplayCards,
+    refetchOnWindowFocus: false,
+    staleTime: 60 * 60 * 1000,
+  });
+  const mapProjects = projectResults ?? defaultMapProjects;
 
   // Once projectsList is populated, fetch the deduped neighborhood/
   // connectivity drivers across all of them in one batched call, so the map
   // can plot everything relevant to the current results (tech parks, metro
-  // stations, etc) without waiting on a brickfiDriverIds chip click.
+  // stations, etc) without waiting on a brickfiDriverIds chip click. Not for
+  // the default map list - drivers across 200 projects would bury the map.
   const resultsLvnzyProjectIds = useMemo(
     () =>
       Array.from(
         new Set(
-          (mapProjects || [])
+          (projectResults || [])
             .map((p) => p.lvnzyProjectId)
             .filter((id): id is string => !!id),
         ),
       ),
-    [mapProjects],
+    [projectResults],
   );
   const { data: projectResultsDrivers } = useFetchLvnzyProjectDrivers(
     resultsLvnzyProjectIds,

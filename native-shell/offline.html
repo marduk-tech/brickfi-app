@@ -1,7 +1,6 @@
 <!doctype html>
 <!--
-  TODO(placeholder): native app offline / error screen.
-  Shown by Capacitor (server.errorPath) when https://www.brickfi.in/app can't load.
+  Native app offline / error screen. Shown by Capacitor (server.errorPath) when https://www.brickfi.in/app can't load.
   Plugins aren't available here on Android, so keep it plain HTML/CSS/JS.
 -->
 <html lang="en">
@@ -21,7 +20,7 @@
         box-sizing: border-box;
         font-family: system-ui, -apple-system, sans-serif;
         text-align: center;
-        background: #f5f5f5;
+        background: #ffffff;
         color: #2e3e4e;
       }
       h1 { font-size: 1.5rem; margin: 0 0 8px; }
@@ -38,6 +37,7 @@
     </style>
   </head>
   <body>
+    <img src="logo.png" alt="Brickfi" width="160" style="margin-bottom:32px" />
     <h1>You're offline</h1>
     <p>Check your internet connection and try again.</p>
     <button onclick="window.location.replace('https://www.brickfi.in/app')">Try again</button>

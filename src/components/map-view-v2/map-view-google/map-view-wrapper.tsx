@@ -54,6 +54,8 @@ interface MapViewWrapperProps {
   }[];
   /** See MapViewGoogle's focusProjectsNearby. */
   focusProjectsNearby?: boolean;
+  /** See MapViewGoogle's focusDrivers. */
+  focusDrivers?: boolean;
   projectSqftPricing?: number;
   showLocalities?: IdsOrAll;
   onMapReady?: (map: any) => void;

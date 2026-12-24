@@ -286,12 +286,31 @@ const focusOnDriver = (map: google.maps.Map, driver: any) => {
   if (bounds) flyToBounds(map, bounds, DRIVER_FOCUS_ZOOM);
 };
 
-const LOCALITY_FOCUS_ZOOM = 15;
-const DRIVER_FOCUS_ZOOM = 15;
-// kept just under CorridorMarkers'/MicroPocketMarkers' own CORRIDOR_MAX_ZOOM
-// (13) / MICROPOCKET_MAX_ZOOM (13.5).
-const CORRIDOR_FOCUS_MAX_ZOOM = 12.5;
-const MICROPOCKET_FOCUS_MAX_ZOOM = 13;
+// Every driver in view at once - each one's point, or its outline when it
+// has no point (e.g. a road) - zoomed in no further than DRIVER_FOCUS_ZOOM.
+const focusOnDrivers = (map: google.maps.Map, drivers: any[]) => {
+  const bounds = new google.maps.LatLngBounds();
+  drivers.forEach((driver) => {
+    if (driver?.location?.lat && driver?.location?.lng) {
+      bounds.extend({ lat: driver.location.lat, lng: driver.location.lng });
+      return;
+    }
+    const featureBounds = boundsFromFeatures(driver?.features);
+    if (featureBounds) bounds.union(featureBounds);
+  });
+  if (!bounds.isEmpty()) flyToBounds(map, bounds, DRIVER_FOCUS_ZOOM);
+};
+
+// Auto-zoom on a location chip click (a locality, corridor, micro-pocket or
+// place) goes no further in than this - the user can still zoom in more
+// themselves. Also keeps corridors/micro-pockets in view: CorridorMarkers'/
+// MicroPocketMarkers' own CORRIDOR_MAX_ZOOM (13) / MICROPOCKET_MAX_ZOOM
+// (13.5) stop rendering them past those.
+const LOCATION_CHIP_MAX_ZOOM = 12;
+const LOCALITY_FOCUS_ZOOM = LOCATION_CHIP_MAX_ZOOM;
+const DRIVER_FOCUS_ZOOM = LOCATION_CHIP_MAX_ZOOM;
+const CORRIDOR_FOCUS_MAX_ZOOM = LOCATION_CHIP_MAX_ZOOM;
+const MICROPOCKET_FOCUS_MAX_ZOOM = LOCATION_CHIP_MAX_ZOOM;
 const SURROUNDINGS_FOCUS_MAX_ZOOM = 16;
 
 interface ActiveFocusCentererProps {
@@ -299,6 +318,8 @@ interface ActiveFocusCentererProps {
   corridors?: any[];
   microPockets?: any[];
   drivers?: any[];
+  /** Frame every driver, not just a lone one - only passed by callers whose drivers are a user's own pick (see MapViewGoogle's focusDrivers). */
+  focusDrivers?: boolean;
   /** Framed as a whole (every element in view) whenever non-empty - only passed by callers that opt in (see MapViewGoogle's focusSurroundingElements). */
   surroundingElements?: ISurroundingElement[];
   /** Same, for nearby projects - framed together with surroundingElements when both are set. See MapViewGoogle's focusProjectsNearby. */
@@ -320,6 +341,7 @@ export function ActiveFocusCenterer({
   corridors,
   microPockets,
   drivers,
+  focusDrivers,
   surroundingElements,
   projectsNearby,
 }: ActiveFocusCentererProps) {
@@ -344,6 +366,10 @@ export function ActiveFocusCenterer({
       focusOnDriver(map, drivers[0]);
       return;
     }
+    if (focusDrivers && drivers?.length) {
+      focusOnDrivers(map, drivers);
+      return;
+    }
     if (surroundingElements?.length || projectsNearby?.length) {
       const bounds =
         boundsFromSurroundingElements(surroundingElements || []) ??
@@ -364,6 +390,7 @@ export function ActiveFocusCenterer({
     corridors,
     microPockets,
     drivers,
+    focusDrivers,
     surroundingElements,
     projectsNearby,
   ]);

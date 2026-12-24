@@ -56,6 +56,8 @@ export interface MapViewGoogleProps {
   }[];
   /** Frame projectsNearby into view whenever they change (e.g. a brickchat "pricing" chip) - off by default for the same reason as focusSurroundingElements. */
   focusProjectsNearby?: boolean;
+  /** Frame every driver into view whenever they change, capped at zoom 12 (see ActiveFocusCenterer) - for a user's own pick of places, e.g. a Brick360 pillar's place chips. Off by default: an unfiltered driver set shouldn't pull the camera off the projects. */
+  focusDrivers?: boolean;
   projectSqftPricing?: number;
   /** "all" shows every locality, a list of ids shows just those, omitted shows none. */
   showLocalities?: IdsOrAll;
@@ -115,6 +117,7 @@ function MapViewGoogleInner({
   focusSurroundingElements,
   projectsNearby,
   focusProjectsNearby,
+  focusDrivers,
   projectSqftPricing,
   showLocalities,
   onMapReady,
@@ -242,6 +245,7 @@ function MapViewGoogleInner({
             corridors={corridors}
             microPockets={microPockets}
             drivers={drivers}
+            focusDrivers={focusDrivers}
             surroundingElements={
               focusSurroundingElements ? surroundingElements : undefined
             }

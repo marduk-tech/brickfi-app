@@ -66,6 +66,14 @@ const SUB_CRITERIA_ICONS: Record<string, IconType> = {
   growthPotential: LuTrendingUp,
 };
 
+// A 0-100 rating as out of 5, rounded up to one decimal (76 -> "3.8",
+// 77 -> "3.9") - same as RatingBar's number. value / 2 is the out-of-5
+// rating in tenths, so ceil it there to avoid floating point error.
+const getOutOfFiveRating = (value: number) =>
+  (Math.ceil(Math.max(0, Math.min(100, Number(value) || 0)) / 2) / 10).toFixed(
+    1,
+  );
+
 // Shared logic behind every per-pillar tab (location-pillar.tsx,
 // developer-pillar.tsx, property-pillar.tsx, financials-pillar.tsx) - split
 // out of components/brick-360/brick360-pillar.tsx, which branched on
@@ -86,6 +94,9 @@ export interface PillarMapConfig {
   drivers: any[];
   surroundingElements?: ISurroundingElement[];
   projectsNearby?: any[];
+  /** Frame the map on these drivers (capped at zoom 12) - set for place
+   *  chips the user picked, not for a whole data point's "See All". */
+  focusDrivers?: boolean;
 }
 
 // The project's neighborhood + connectivity drivers belonging to any of the
@@ -117,14 +128,26 @@ export const driversOfCategories = (
     }));
 };
 
-// Lets a pillar's renderDataPointActions focus the map on one of its own
-// items (keyed - e.g. a single nearby place) instead of a whole data point.
-// Only one thing drives the map at a time: focusing an item clears any data
-// point's "See on Map", and vice versa; focusing the focused key clears it.
+// Lets a pillar's renderDataPointActions put its own items (keyed - e.g.
+// nearby places) on the map instead of a whole data point. Several items can
+// be focused at once - each click adds or removes one, and the map shows
+// them all together. Focusing an item clears any data point's "See All on
+// Map", and vice versa.
 export interface PillarMapFocus {
-  focusedKey?: string;
+  focusedKeys: string[];
   toggleFocus: (key: string, config: PillarMapConfig) => void;
 }
+
+// One map config for every focused item: all their drivers, surroundings
+// and nearby projects, with no category filtering (empty categories = show
+// every supplied driver, see useMapFilters).
+const mergeMapConfigs = (configs: PillarMapConfig[]): PillarMapConfig => ({
+  categories: [],
+  drivers: configs.flatMap((c) => c.drivers || []),
+  surroundingElements: configs.flatMap((c) => c.surroundingElements || []),
+  projectsNearby: configs.flatMap((c) => c.projectsNearby || []),
+  focusDrivers: true,
+});
 
 // Props every pillar tab accepts (and forwards to the base).
 export interface PillarProps {
@@ -232,10 +255,11 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
     // data point - the one whose "See on Map" was clicked - which drives the
     // map (getMapConfig) and the Q&A thread.
     const [selectedKey, setSelectedKey] = useState<string | undefined>();
-    // a pillar item focused via PillarMapFocus (see renderDataPointActions)
+    // pillar items focused via PillarMapFocus (see renderDataPointActions),
+    // in the order they were clicked
     const [customFocus, setCustomFocus] = useState<
-      { key: string; config: PillarMapConfig } | undefined
-    >();
+      { key: string; config: PillarMapConfig }[]
+    >([]);
 
     const [followUpPrompts, setFollowupPrompts] = useState<string[]>([]);
     const [note, setNote] = useState<string>();
@@ -283,9 +307,9 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
     useEffect(() => {
       setFollowupPrompts([]);
       onMapConfigChange?.(null);
-      // a focused pillar item takes the map instead of any data point
-      if (customFocus) {
-        onMapConfigChange?.(customFocus.config);
+      // focused pillar items take the map instead of any data point
+      if (customFocus.length) {
+        onMapConfigChange?.(mergeMapConfigs(customFocus.map((f) => f.config)));
         return;
       }
       if (
@@ -453,7 +477,7 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
     // "See on Map": make this data point the active one (its getMapConfig
     // goes to the map); clicking it again on the active one clears it.
     const handleSeeOnMap = (key: string) => {
-      setCustomFocus(undefined);
+      setCustomFocus([]);
       if (selectedKey === key) {
         handleSelectKey(undefined);
         return;
@@ -473,19 +497,19 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
     const handleSelectFilter = (dataPointKey: string) => {
       if (dataPointKey === activeDataPoint?.[0]) return;
       setFilterKey(dataPointKey);
-      setCustomFocus(undefined);
+      setCustomFocus([]);
       handleSelectKey(undefined);
     };
 
     const mapFocus: PillarMapFocus = {
-      focusedKey: customFocus?.key,
+      focusedKeys: customFocus.map((f) => f.key),
       toggleFocus: (key, config) => {
-        if (customFocus?.key === key) {
-          setCustomFocus(undefined);
-          return;
-        }
         handleSelectKey(undefined);
-        setCustomFocus({ key, config });
+        setCustomFocus((current) =>
+          current.some((f) => f.key === key)
+            ? current.filter((f) => f.key !== key)
+            : [...current, { key, config }],
+        );
       },
     };
 
@@ -704,7 +728,7 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                     rating, map buttons and reasoning show below */}
                 <Flex
                   ref={ref}
-                  gap={8}
+                  gap={16}
                   style={{
                     overflowX: "auto",
                     flexWrap: "nowrap",
@@ -722,19 +746,23 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                         onClick={() => handleSelectFilter(item[0])}
                         style={{
                           flexShrink: 0,
+                          display: "inline-flex",
+                          alignItems: "center",
                           cursor: "pointer",
-                          padding: "4px 10px",
-                          borderRadius: 16,
-                          border: `1px solid ${
+                          padding: "6px 4px",
+                          lineHeight: 1.2,
+                          border: "none",
+                          // same-width line on every item, so the text
+                          // doesn't shift when the selection changes
+                          borderBottom: `2px solid ${
                             isFilterActive
                               ? COLORS.primaryColor
-                              : COLORS.borderColorMedium
+                              : "transparent"
                           }`,
-                          backgroundColor: isFilterActive
-                            ? COLORS.primaryColor
-                            : "white",
+                          borderRadius: 0,
+                          backgroundColor: "transparent",
                           color: isFilterActive
-                            ? "white"
+                            ? COLORS.primaryColor
                             : item[1].rating > 0
                             ? COLORS.textColorDark
                             : COLORS.textColorLight,
@@ -749,6 +777,7 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                             display: "inline-flex",
                             alignItems: "center",
                             gap: 6,
+                            lineHeight: 1.2,
                           }}
                         >
                           {(() => {
@@ -761,6 +790,23 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                               "label"
                             ],
                           )}
+                          {/* the criterion's rating, out of 5 */}
+                          {item[1].rating > 0 ? (
+                            <span
+                              style={{
+                                marginLeft: 2,
+                                padding: "2px 6px",
+                                borderRadius: 6,
+                                backgroundColor: "white",
+                                border: `1px solid ${COLORS.borderColorMedium}`,
+                                color: COLORS.textColorDark,
+                                fontSize: "0.85em",
+                                fontWeight: 600,
+                              }}
+                            >
+                              {getOutOfFiveRating(item[1].rating)}
+                            </span>
+                          ) : null}
                         </span>
                       </button>
                     );
@@ -781,36 +827,6 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                   );
                   return (
                     <Flex vertical style={{ marginTop: 12 }}>
-                      {/* rating on the left, above the map buttons */}
-                      {/* <Flex
-                        align="flex-start"
-                        gap={12}
-                        style={{
-                          alignSelf: "flex-start",
-                          marginLeft: 4,
-                          padding: "8px 12px",
-                          backgroundColor: "white",
-                          borderRadius: 8,
-                        }}
-                        vertical
-                      >
-                        <Typography.Text
-                          style={{
-                            fontSize: fs.HEADING_4,
-                            fontWeight: 500,
-                            color: COLORS.textColorMedium,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          Average Rating
-                        </Typography.Text>
-                        <Flex>
-                          <RatingBar
-                            value={dataPoint.rating}
-                            valueFontSize={fs.HEADING_3}
-                          ></RatingBar>
-                        </Flex>
-                      </Flex> */}
                       {/* See on Map, then the data point's own chips (e.g.
                           locations), in one scrollable row */}
                       {hasMap || actions ? (

@@ -157,6 +157,31 @@ export const getLvnzyProjectsDisplayCards = async (
   }));
 };
 
+// /app's default map: the top 200 partner-developer projects completing in
+// 2028 or later and starting at 1 crore or more (see
+// getDefaultMapDisplayCards in the backend's lvnzy-project.controller.js).
+export const getDefaultMapDisplayCards = async (): Promise<ProjectResult[]> => {
+  const res = await fetch(
+    `${baseApiUrl}lvnzy-projects/display-cache/map-default`,
+    {
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey || "",
+      },
+    },
+  );
+
+  if (!res.ok) return [];
+
+  const data: ProjectResult[] = await res.json();
+  return (data || []).map((p) => ({
+    ...p,
+    oneLiner: p.oneLiner || "",
+    rankScore: p.rankScore || 0,
+  }));
+};
+
 // One project card (same shape as getLvnzyProjectsDisplayCards' entries) by
 // any of its identifiers - originalProjectId, lvnzyProjectId or slug, all
 // resolved server-side (see resolveProjectId in the backend's
