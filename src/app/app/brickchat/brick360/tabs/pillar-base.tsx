@@ -728,7 +728,7 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                     rating, map buttons and reasoning show below */}
                 <Flex
                   ref={ref}
-                  gap={16}
+                  gap={8}
                   style={{
                     overflowX: "auto",
                     flexWrap: "nowrap",
@@ -749,18 +749,15 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                           display: "inline-flex",
                           alignItems: "center",
                           cursor: "pointer",
-                          padding: "6px 4px",
+                          padding: "6px 10px",
                           lineHeight: 1.2,
                           border: "none",
-                          // same-width line on every item, so the text
-                          // doesn't shift when the selection changes
-                          borderBottom: `2px solid ${
-                            isFilterActive
-                              ? COLORS.primaryColor
-                              : "transparent"
-                          }`,
-                          borderRadius: 0,
-                          backgroundColor: "transparent",
+                          borderRadius: 8,
+                          // a light tint of the primary blue behind the
+                          // selected one (3F = 12% opacity)
+                          backgroundColor: isFilterActive
+                            ? `${COLORS.textColorVeryLight}3F`
+                            : "transparent",
                           color: isFilterActive
                             ? COLORS.primaryColor
                             : item[1].rating > 0
@@ -798,8 +795,8 @@ export const PillarBase = forwardRef<any, PillarBaseProps>(
                                 padding: "2px 6px",
                                 borderRadius: 6,
                                 backgroundColor: "white",
-                                border: `1px solid ${COLORS.borderColorMedium}`,
-                                color: COLORS.textColorDark,
+                                border: `1px solid ${isFilterActive ? COLORS.primaryColor : COLORS.borderColorMedium}`,
+                                color: isFilterActive ? COLORS.primaryColor : COLORS.textColorDark,
                                 fontSize: "0.85em",
                                 fontWeight: 600,
                               }}

@@ -484,7 +484,8 @@ export function Brick360Inline({
             {categoryScore ? (
               <GradientBar
                 value={getCategoryScore(categoryScore)}
-                showBadgeOnly
+                showSmileyOnly
+                smileySize={20}
               ></GradientBar>
             ) : null}
           </Flex>
