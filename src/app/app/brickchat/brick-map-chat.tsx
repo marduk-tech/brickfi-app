@@ -220,7 +220,7 @@ export function BrickMapChat({
           projectsNearby={focusedProjectsNearby}
           focusProjectsNearby
           hideAllFilters={hideAllFilters}
-          minMapZoom={12}
+          minMapZoom={12.1}
           categories={Object.keys(DRIVER_CATEGORIES).filter(
             (k) => !EXCLUDED_CATEGORIES.includes(k),
           )}
