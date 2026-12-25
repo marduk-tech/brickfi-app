@@ -44,26 +44,51 @@ export function Brick360Highlights({ lvnzyProject }: Brick360HighlightsProps) {
     })),
   ];
 
-  const renderTitle = (point: HighlightPoint) => (
-    <Flex align="flex-start" gap={4}>
-      <span style={{ flexShrink: 0, display: "inline-flex" }}>
-        <DynamicReactIcon
-          size={point.isPro ? 16 : 20}
-          iconName={point.isPro ? "FaRegLaugh" : "PiSmileySadBold"}
-          iconSet={point.isPro ? "fa" : "pi"}
-          color={point.isPro ? COLORS.primaryColor : COLORS.redIdentifier}
-        />
-      </span>
+  // clamp: one line, cut off with an ellipsis (the cards) - the modal shows
+  // the whole title. The smiley sits after the title (at the card's right
+  // edge when clamped), centred on its line.
+  const renderTitle = (point: HighlightPoint, clamp = false) => (
+    <Flex
+      align={clamp ? "center" : "flex-start"}
+      gap={6}
+      style={{ minWidth: 0 }}
+    >
       <Typography.Text
         style={{
           fontWeight: 500,
           fontSize: fs.HEADING_3,
           lineHeight: "120%",
-          marginTop: 2,
+          ...(clamp
+            ? {
+                flex: 1,
+                minWidth: 0,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }
+            : {}),
         }}
+        title={clamp ? point.title : undefined}
       >
         {point.title}
       </Typography.Text>
+      <span
+        style={{
+          flexShrink: 0,
+          display: "inline-flex",
+          // unclamped titles can wrap - centre the icon on the first line
+          // (its height matches the text's 120% line height)
+          height: clamp ? undefined : `calc(${fs.HEADING_3}px * 1.2)`,
+          alignItems: "center",
+        }}
+      >
+        <DynamicReactIcon
+          size={18}
+          iconName={point.isPro ? "FaRegLaugh" : "PiSmileySadBold"}
+          iconSet={point.isPro ? "fa" : "pi"}
+          color={point.isPro ? COLORS.primaryColor : COLORS.redIdentifier}
+        />
+      </span>
     </Flex>
   );
 
@@ -124,7 +149,7 @@ export function Brick360Highlights({ lvnzyProject }: Brick360HighlightsProps) {
               cursor: "pointer",
             }}
           >
-            {renderTitle(point)}
+            {renderTitle(point, true)}
             {renderContent(point, true)}
           </Flex>
         ))}

@@ -24,7 +24,7 @@ const QUERY_CARDS: {
   prompts: string[];
 }[] = [
   {
-    title: "Find Me A Home",
+    title: "Find A Home",
     icons: [
       { iconName: "MdHome", iconSet: "md" },
       { iconName: "PiTree", iconSet: "pi" },
@@ -75,10 +75,9 @@ export default function StaticQueries({
           vertical
           gap={8}
           style={{
-            padding: 12,
+            padding: "12px 0",
             borderRadius: 16,
             backgroundColor: "white",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.06)",
           }}
         >
           <Flex align="center" gap={8}>
@@ -103,17 +102,15 @@ export default function StaticQueries({
             /></Flex>
           </Flex>
           {card.prompts.map((prompt) => (
-            <button
+            <div
               key={prompt}
-              type="button"
-              disabled={disabled}
               onClick={() => onSelect(prompt)}
               style={{
                 padding: "8px 10px",
                 borderRadius: 12,
-                border: "none",
-                backgroundColor: COLORS.LANDING.PINK,
-                color: "white",
+                border: "1px solid ${COLORS.textColorDark}",
+                backgroundColor: COLORS.bgColor,
+                color: COLORS.textColorDark,
                 fontSize: FONT_SIZE.PARA,
                 lineHeight: "130%",
                 textAlign: "left",
@@ -121,7 +118,7 @@ export default function StaticQueries({
               }}
             >
               {prompt}
-            </button>
+            </div>
           ))}
         </Flex>
       ))}

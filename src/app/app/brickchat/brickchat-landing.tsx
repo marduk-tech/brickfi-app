@@ -110,8 +110,8 @@ export default function BrickchatLanding({
         <Typography.Text
           style={{
             marginBottom: 0,
-            fontSize: FONT_SIZE.HEADING_1,
-            fontWeight: 200,
+            fontSize: FONT_SIZE.HEADING_2,
+            fontWeight: 400,
             textAlign: "left",
             color: COLORS.textColorDark
           }}
@@ -121,11 +121,12 @@ export default function BrickchatLanding({
         <Typography.Text
           style={{
             marginBottom: 24,
-            fontSize: FONT_SIZE.HEADING_4,
+            fontSize: FONT_SIZE.HEADING_3,
             color: COLORS.textColorMedium,
             textAlign: "left",
             lineHeight: "130%",
-            maxWidth: 500
+            maxWidth: 500,
+            fontWeight: 300
           }}
         >
           Your personal Home Buying assistant. I know Bangalore Real Estate inside out. I can help you find your dream home or just help you evaluate a property.
