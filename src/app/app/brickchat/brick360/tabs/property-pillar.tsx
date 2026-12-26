@@ -36,7 +36,7 @@ const getTotalFloors = (lvnzyProject: any, fs: Brick360FontSize) => {
         style={{
           fontSize: fs.HEADING_3,
           fontWeight: 500,
-          color: COLORS.textColorMedium,
+          color: COLORS.textColorDark,
         }}
       >
         {totalFloors}
@@ -66,7 +66,7 @@ const getMinMaxSize = (configs: any[], fs: Brick360FontSize) => {
         style={{
           fontSize: fs.HEADING_3,
           fontWeight: 500,
-          color: COLORS.textColorMedium,
+          color: COLORS.textColorDark,
         }}
       >
         {sizes[0] == sizes[sizes.length - 1]

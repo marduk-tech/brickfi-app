@@ -24,12 +24,13 @@ export const STAT_CARD_STYLE: CSSProperties = {
 export const STAT_LABEL_STYLE: CSSProperties = {
   fontSize: FONT_SIZE.HEADING_3,
   marginBottom: 2,
-  color: COLORS.primaryColor,
+  fontWeight: 200,
+  color: COLORS.textColorMedium,
 };
 
 export const STAT_VALUE_STYLE: CSSProperties = {
   fontSize: FONT_SIZE.HEADING_3,
-  color: COLORS.textColorMedium,
+  color: COLORS.textColorDark,
   fontWeight: 500,
 };
 

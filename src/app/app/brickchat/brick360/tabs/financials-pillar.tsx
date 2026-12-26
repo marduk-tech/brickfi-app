@@ -192,8 +192,8 @@ const RupeeIcon = () => (
   <DynamicReactIcon
     iconName="FaIndianRupeeSign"
     iconSet="fa6"
-    size={18}
-    color={COLORS.textColorMedium}
+    size={14}
+    color={COLORS.textColorDark}
   ></DynamicReactIcon>
 );
 
