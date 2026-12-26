@@ -135,16 +135,26 @@ export const FloorplansTab = ({ lvnzyProject }: FloorplansTabProps) => {
     setSelectedConfigFilter(showFilters ? filters[0] : undefined);
   }, [lvnzyProject]);
 
+  const units = [
+    ...(lvnzyProject?.originalProjectId.info.unitConfigWithPricing || []),
+  ]
+    .filter(
+      (c: any) =>
+        !(configFilters && configFilters.length > 1) ||
+        unitFilterLabel(c) === selectedConfigFilter,
+    )
+    .sort((a: any, b: any) => a.price - b.price);
+
   return (
     <>
       <Flex
         vertical
         style={{
-          margin: "8px",
-          marginBottom: 8,
+          // no left margin, to line up with the section's heading
+          margin: "8px 8px 8px 0",
         }}
       >
-        <Flex vertical style={{ marginBottom: 8, paddingBottom: 80 }}>
+        <Flex vertical>
           {lvnzyProject?.property.layout.totalPhases &&
           lvnzyProject?.property.layout.totalPhases > 1 ? (
             <Flex
@@ -249,40 +259,42 @@ export const FloorplansTab = ({ lvnzyProject }: FloorplansTabProps) => {
           ) : null}
 
           <Flex
-            vertical={isMobile}
+            // remounted per filter, so its units start from the first one
+            key={`units-${selectedConfigFilter}`}
             gap={16}
             style={{
               width: "100%",
               overflowX: "scroll",
               whiteSpace: "nowrap",
               scrollbarWidth: "none",
+              scrollSnapType: isMobile ? "x mandatory" : undefined,
             }}
           >
             <Image.PreviewGroup preview={true}>
-              {lvnzyProject?.originalProjectId.info.unitConfigWithPricing
-                .filter(
-                  (c: any) =>
-                    !(configFilters && configFilters.length > 1) ||
-                    unitFilterLabel(c) === selectedConfigFilter,
-                )
-                .sort((a: any, b: any) => a.price - b.price)
-                .map((c: any, index: number) => {
+              {units.map((c: any, index: number) => {
                   return (
                     <Flex
                       key={`config-${index}`}
                       vertical
                       style={{
-                        marginTop: 16,
+                        marginTop: 0,
                         padding: 8,
-                        paddingBottom: isMobile ? 24 : 0,
-                        paddingRight: isMobile ? 0 : 24,
-
-                        borderRight: isMobile
-                          ? "none"
-                          : `2px solid ${COLORS.borderColor}`,
-                        borderBottom: isMobile
-                          ? `2px solid ${COLORS.borderColor}`
-                          : "none",
+                        paddingBottom: 0,
+                        paddingLeft: index === 0 ? 0 : 8,
+                        paddingRight: isMobile ? 16 : 24,
+                        // on mobile a unit is as wide as its content, up to a
+                        // cap that lets the next one peek in from the right
+                        ...(isMobile
+                          ? {
+                              flex: "0 0 auto",
+                              maxWidth: units.length > 1 ? "85%" : "100%",
+                              scrollSnapAlign: "start",
+                            }
+                          : {}),
+                        borderRight:
+                          isMobile && index === units.length - 1
+                            ? "none"
+                            : `2px solid ${COLORS.borderColor}`,
                       }}
                     >
                       {c.sizeBuiltup ? (
@@ -310,7 +322,7 @@ export const FloorplansTab = ({ lvnzyProject }: FloorplansTabProps) => {
                           </Flex>
                           <Typography.Text
                             style={{
-                              fontSize: fs.HEADING_3,
+                              fontSize: fs.HEADING_4,
                               color: COLORS.textColorMedium,
                             }}
                           >
@@ -324,7 +336,7 @@ export const FloorplansTab = ({ lvnzyProject }: FloorplansTabProps) => {
                           {c.sizeCarpet ? (
                             <Typography.Text
                               style={{
-                                fontSize: fs.HEADING_3,
+                                fontSize: fs.HEADING_4,
                                 color: COLORS.textColorMedium,
                               }}
                             >
