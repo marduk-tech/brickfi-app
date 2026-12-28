@@ -564,7 +564,7 @@ export default function BrickChatResults({
                       </Typography.Text>
                     </Flex>
                   )}
-                  {project.isDeveloperPartner && <AssistBadge />}
+                  {/* {project.isDeveloperPartner && <AssistBadge />} */}
                 </div>
               }
             >
@@ -738,7 +738,7 @@ export default function BrickChatResults({
                       </Typography.Text>
                     </Flex>
                   )}
-                  {project.isDeveloperPartner && <AssistBadge />}
+                  {/* {project.isDeveloperPartner && <AssistBadge />} */}
                   <MetaTag
                     label={getMatchConfig(project)?.label}
                     color={getMatchConfig(project)?.color}
