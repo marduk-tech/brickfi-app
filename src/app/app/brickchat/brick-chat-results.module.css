@@ -27,7 +27,7 @@
 /* Mobile layout of brickchat-client, applied by CSS at the same breakpoint
    as globals.scss's .mobile-only (which useDevice's isMobile reads). isMobile
    is false until the page hydrates, so without these the server-rendered
-   page shows the desktop split (chat at 50% beside the map) on a phone for
+   page shows the desktop split (chat beside the map) on a phone for
    the seconds until JS loads. !important beats the desktop inline styles. */
 @media (max-width: 576px) {
   .chatLayout {

@@ -69,6 +69,7 @@ import BookmarkThreadButton from "./bookmark-thread-button";
 import BrickchatFeedback from "./brickchat-feedback";
 import CollapsibleAnswer from "./collapsible-answer";
 import PinnedProjectResults from "./pinned-project-results";
+import PinnedThreads from "./pinned-threads";
 import ReferredLocationChips, {
   ReferredPricingComp,
   ReferredLocationChipItem,
@@ -828,6 +829,8 @@ export function BrickChatCore({
   useEffect(() => {
     if (scrollDebounceRef.current) clearTimeout(scrollDebounceRef.current);
     if (selectedProject) return;
+    // nothing asked yet - the landing is read from its top
+    if (!chatHistory.length && !currentQuestion && !chatLoading) return;
     scrollDebounceRef.current = setTimeout(() => {
       scrollBottomRef.current?.scrollIntoView({
         behavior: "smooth",
@@ -1843,7 +1846,7 @@ export function BrickChatCore({
           margin: "0 auto",
           position: "relative",
           paddingBottom: 100,
-          width: isMobile ? "100%" : "50%",
+          width: isMobile ? "100%" : "56.5%",
           height: "100%",
         }}
       >
@@ -2118,7 +2121,6 @@ export function BrickChatCore({
               // nothing to click while ?asksignin=true is waiting on a
               // sign-in - every query is blocked until then
               hideQueries={signInRequired}
-              isMobile={isMobile}
               onAsk={(query) => {
                 form.setFieldsValue({ question: query });
                 form.submit();
@@ -2131,6 +2133,8 @@ export function BrickChatCore({
             // 40% smaller than the default Loader
             <Loader height={75} style={{ transform: "scale(0.6)" }} />
           ) : null}
+          {/* landing only - not once a chat is open or a new one started */}
+          {user?._id && showLanding && <PinnedThreads userId={user._id} />}
 
           {threadyHistoryLoading && !chatHistory.length ? (
             <Flex align="center" gap={12}>
@@ -2678,8 +2682,7 @@ export function BrickChatCore({
         <Flex
           className={styles.desktopMap}
           style={{
-            width: "47%",
-            minWidth: "44%",
+            width: "40.5%",
             padding: "0 1.5%",
             flexShrink: 0,
             isolation: "isolate",

@@ -4,6 +4,7 @@ import { Button, Flex, Typography } from "antd";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
+import styles from "./brickchat-landing.module.css";
 import StaticQueries from "./static-queries";
 
 // Shown under the advisor's collection description - questions about the
@@ -23,7 +24,6 @@ interface BrickchatLandingProps {
   /** hide the welcome's StaticQueries (e.g. ?asksignin=true waiting on a
    *  sign-in, when every query is blocked) */
   hideQueries?: boolean;
-  isMobile?: boolean;
   /** a query button was clicked - fill the search box and submit */
   onAsk: (query: string) => void;
   /** shows a "New Chat" button under the welcome when set */
@@ -32,14 +32,12 @@ interface BrickchatLandingProps {
 
 // The chat panel's landing content: the advisor's collection description
 // with quick questions about the pinned projects, else the generic
-// "Welcome to Brickfi" above StaticQueries' "Find Me A Home" / "Assess a
-// Project" cards. Whether to show it at all is up to
-// the caller (see showLanding in brickchat-client.tsx).
+// "Hello" welcome above StaticQueries' cards. Whether to show it at all is up
+// to the caller (see showLanding in brickchat-client.tsx).
 export default function BrickchatLanding({
   collectionIntro,
   disabled,
   hideQueries,
-  isMobile,
   onAsk,
   onNewChat,
 }: BrickchatLandingProps) {
@@ -105,49 +103,22 @@ export default function BrickchatLanding({
   }
 
   return (
-    <Flex vertical style={{ marginTop: 8 }}>
-      <Flex vertical align="flex-start">
-        <Typography.Text
-          style={{
-            marginBottom: 0,
-            fontSize: FONT_SIZE.HEADING_2,
-            fontWeight: 400,
-            textAlign: "left",
-            color: COLORS.textColorDark
-          }}
-        >
-         Hi, I am Brickfi
-        </Typography.Text>
-        <Typography.Text
-          style={{
-            marginBottom: 24,
-            fontSize: FONT_SIZE.HEADING_3,
-            color: COLORS.textColorMedium,
-            textAlign: "left",
-            lineHeight: "130%",
-            maxWidth: 500,
-            fontWeight: 300
-          }}
-        >
-          Your personal Home Buying assistant. I know Bangalore Real Estate inside out. I can help you find your dream home or just help you evaluate a property.
-        </Typography.Text>
-      </Flex>
+    <div className={styles.welcome}>
+      <h1 className={styles.heading}>
+        <span className={styles.tagline}>
+          Ask anything home. Brickfi is here to help you!
+        </span>
+      </h1>
 
       {!hideQueries && (
-        <StaticQueries
-          disabled={disabled}
-          isMobile={isMobile}
-          onSelect={onAsk}
-        />
+        <StaticQueries disabled={disabled} onSelect={onAsk} />
       )}
 
       {onNewChat && (
-        <Flex vertical gap={12}>
-          <Flex align="center" justify="space-between">
-            <Button onClick={onNewChat}>New Chat</Button>
-          </Flex>
-        </Flex>
+        <Button onClick={onNewChat} style={{ marginTop: 24 }}>
+          New Chat
+        </Button>
       )}
-    </Flex>
+    </div>
   );
 }

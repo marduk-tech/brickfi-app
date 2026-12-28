@@ -1,0 +1,54 @@
+.container {
+  flex-shrink: 0; /* the chat list is a scrolling flex column */
+  margin-top: 16px;
+}
+
+/* a light line on either side of the label */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.6px;
+  color: #888; /* COLORS.textColorLight */
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #eee; /* COLORS.borderColor */
+}
+
+/* one row of fixed-width cards that scrolls sideways */
+.list {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.container .thread {
+  flex: 0 0 200px;
+  box-sizing: border-box;
+  padding: 8px 8px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: white;
+}
+
+.container .thread:hover {
+  color: #38b6ff;
+}
+
+/* long titles stop at two lines */
+.title {
+  display: -webkit-box;
+  margin-top: 0px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

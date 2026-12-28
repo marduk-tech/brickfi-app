@@ -1,126 +1,69 @@
 "use client";
 
-import { Flex } from "antd";
-import { COLORS, FONT_SIZE } from "@/theme/style-constants";
-import {
-  FlippingIcon,
-  FlippingIcons,
-} from "@/components/common/flipping-icons";
+import { ReactNode } from "react";
+import { MdLocationOn } from "react-icons/md";
+import { PiChartLineUp, PiHouseLine } from "react-icons/pi";
+import styles from "./brickchat-landing.module.css";
 
 interface StaticQueriesProps {
   /** Disables clicking while a search is already in flight - matches the sample-prompts tags' own chatLoading guard in brickchat-client.tsx. */
   disabled?: boolean;
-  /** stack the two cards instead of placing them side by side */
-  isMobile?: boolean;
   onSelect: (query: string) => void;
 }
 
-// Icons follow the same style as SAMPLE_QUERIES / FlippingIcons on the
-// landing page (custom-pages/landing/brick-chat-v2.tsx); they flip, two at a
-// time, next to each card's title.
 const QUERY_CARDS: {
   title: string;
-  icons: FlippingIcon[];
+  icon: ReactNode;
   prompts: string[];
 }[] = [
   {
-    title: "Find A Home",
-    icons: [
-      { iconName: "MdHome", iconSet: "md" },
-      { iconName: "PiTree", iconSet: "pi" },
-      { iconName: "MdLandscape", iconSet: "md" },
-      { iconName: "MdLocationOn", iconSet: "md" },
-      { iconName: "PiCurrencyInr", iconSet: "pi" },
-    ],
+    title: "Find the Home you Need",
+    icon: <PiHouseLine size={20} color="#8a4fd3" />,
     prompts: [
       "3BHK near a forest in Electronic City under 2.5 crore",
-      "4BHK under 3 crore with lake facing views in East Bangalore",
+      "Plotted projects under 9000 per sq.ft in North Bangalore",
     ],
   },
   {
-    title: "Assess or Evaluate",
-    icons: [
-      { iconName: "PiKey", iconSet: "pi" },
-      { iconName: "PiCurrencyInr", iconSet: "pi" },
-      { iconName: "PiBuildings", iconSet: "pi" },
-      { iconName: "PiChartLineUp", iconSet: "pi" },
-      { iconName: "MdVerified", iconSet: "md" },
-    ],
-    prompts: ["Evaluate rental yield for Prestige Southern Star ? ",  "Where in Bangalore I can find best rental yield?",],
+    title: "Assess A Project",
+    icon: <PiChartLineUp size={20} color="#2f9e6e" />,
+    prompts: ["Evaluate rental yield for Sumadhura Capitol Residence", "Any red flags to know for Prestige Southern Star ?"],
+  },
+  {
+    title: "Explore an Area",
+    icon: <MdLocationOn size={20} color="#e8804a" />,
+    prompts: ["How is Sadahalli in terms of metro proximity ?", "Localities which are going to have great metro connection"],
   },
 ];
 
-// Two cards - "Find Me A Home" and "Assess a Project" - each listing its
-// pre-written queries; clicking one just fills the search box and submits it
+// One card per thing BrickChat helps with, each listing its pre-written
+// queries as chips; clicking one just fills the search box and submits it
 // (see onSelect in brickchat-client.tsx). Rendered right after the welcome
 // message (see BrickchatLanding).
 export default function StaticQueries({
   disabled,
-  isMobile,
   onSelect,
 }: StaticQueriesProps) {
   return (
-    <div
-      style={{
-        width: "100%",
-        display: "grid",
-        gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
-        alignItems: "start",
-        gap: 12,
-      }}
-    >
+    <div className={styles.cards}>
       {QUERY_CARDS.map((card) => (
-        <Flex
-          key={card.title}
-          vertical
-          gap={8}
-          style={{
-            padding: "12px 0",
-            borderRadius: 16,
-            backgroundColor: "white",
-          }}
-        >
-          <Flex align="center" gap={8}>
-            
-            <span
-              style={{
-                fontSize: FONT_SIZE.HEADING_2,
-                fontWeight: 300,
-                color: COLORS.textColorMedium,
-                textAlign: "left",
-              }}
-            >
-              {card.title}
-            </span>
-            <Flex style={{marginLeft: "auto"}}>
-            <FlippingIcons
-              icons={card.icons}
-              count={2}
-              size={18}
-              color={COLORS.LANDING.PINK}
-              circled={false}
-            /></Flex>
-          </Flex>
-          {card.prompts.map((prompt) => (
-            <div
-              key={prompt}
-              onClick={() => onSelect(prompt)}
-              style={{
-                padding: "8px 10px",
-                borderRadius: 12,
-                border: "1px solid ${COLORS.textColorDark}",
-                backgroundColor: COLORS.bgColor,
-                color: COLORS.textColorDark,
-                fontSize: FONT_SIZE.PARA,
-                lineHeight: "130%",
-                textAlign: "left",
-                cursor: disabled ? "not-allowed" : "pointer",
-              }}
-            >
-              {prompt}
-            </div>
-          ))}
-        </Flex>
+        <div key={card.title} className={styles.card}>
+          <span className={styles.icon}>{card.icon}</span>
+          <h2 className={styles.title}>{card.title}</h2>
+          <div className={styles.chips}>
+            {card.prompts.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className={styles.chip}
+                disabled={disabled}
+                onClick={() => onSelect(prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );
