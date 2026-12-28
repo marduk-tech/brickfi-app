@@ -10,6 +10,43 @@ const hexToRgb = (hex: string): number[] =>
 const rgbToHex = (r: number, g: number, b: number): string =>
   `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 
+const interpolate = (start: number, end: number, factor: number): number => {
+  return Math.round(start + (end - start) * factor);
+};
+
+// color for a 0-100 score - shared with ScoreGauge
+export const getGradientColor = (value: number): string => {
+  const clampedValue = Math.max(0, Math.min(100, value)); // Ensure the value is between 0-100
+
+  // Define color stops
+  const colors = [
+    { stop: 0, color: "#f98518" }, // Red-Orange
+    { stop: 30, color: "#f4c119" }, // Orange-Yellow
+    { stop: 50, color: "#eee732" }, // Yellow Greenish
+    { stop: 70, color: "#bdf163" }, // Greenish
+    { stop: 100, color: "#0cd68f" }, // Dark Green
+  ].map(({ stop, color }) => ({ stop, color: hexToRgb(color) }));
+
+  // Find two nearest stops
+  for (let i = 0; i < colors.length - 1; i++) {
+    const start = colors[i];
+    const end = colors[i + 1];
+
+    if (clampedValue >= start.stop && clampedValue <= end.stop) {
+      const factor = (clampedValue - start.stop) / (end.stop - start.stop);
+
+      const r = interpolate(start.color[0], end.color[0], factor);
+      const g = interpolate(start.color[1], end.color[1], factor);
+      const b = interpolate(start.color[2], end.color[2], factor);
+
+      return rgbToHex(r, g, b);
+    }
+  }
+
+  // Default fallback (should never hit)
+  return "#FF6961";
+};
+
 type GradientBarProps = {
   value: number;
   showBadgeOnly?: boolean;
@@ -18,44 +55,7 @@ type GradientBarProps = {
 };
 
 const GradientBar: React.FC<GradientBarProps> = ({ value, showBadgeOnly,showSmileyOnly, smileySize }) => {
-  const interpolate = (start: number, end: number, factor: number): number => {
-    return Math.round(start + (end - start) * factor);
-  };
-
-    const fs = useBrick360FontSize();
-  
-
-  const getGradientColor = (value: number): string => {
-    const clampedValue = Math.max(0, Math.min(100, value)); // Ensure the value is between 0-100
-
-    // Define color stops
-    const colors = [
-      { stop: 0, color: "#f98518" }, // Red-Orange
-      { stop: 30, color: "#f4c119" }, // Orange-Yellow
-      { stop: 50, color: "#eee732" }, // Yellow Greenish
-      { stop: 70, color: "#bdf163" }, // Greenish
-      { stop: 100, color: "#0cd68f" }, // Dark Green
-    ].map(({ stop, color }) => ({ stop, color: hexToRgb(color) }));
-
-    // Find two nearest stops
-    for (let i = 0; i < colors.length - 1; i++) {
-      const start = colors[i];
-      const end = colors[i + 1];
-
-      if (clampedValue >= start.stop && clampedValue <= end.stop) {
-        const factor = (clampedValue - start.stop) / (end.stop - start.stop);
-
-        const r = interpolate(start.color[0], end.color[0], factor);
-        const g = interpolate(start.color[1], end.color[1], factor);
-        const b = interpolate(start.color[2], end.color[2], factor);
-
-        return rgbToHex(r, g, b);
-      }
-    }
-
-    // Default fallback (should never hit)
-    return "#FF6961";
-  };
+  const fs = useBrick360FontSize();
 
   const getSmileyIcon = (value: number, size?: number): any => {
     let iconName = "FaRegLaugh",

@@ -159,6 +159,19 @@ export const getCategoryScore = (dataPt: any) => {
   return totRating / ct;
 };
 
+// a project's overall score (0-100): plain average of its pillar scores,
+// skipping unrated pillars - 0 when none are rated
+export const getOverallScore = (
+  pillarScores?: Record<string, number | null | undefined> | null,
+): number => {
+  const rated = Object.values(pillarScores || {}).filter(
+    (score): score is number => !!score,
+  );
+  return rated.length
+    ? rated.reduce((sum, score) => sum + score, 0) / rated.length
+    : 0;
+};
+
 export const fetchPmtPlan = (txt: any) => {
   let pmtPlan;
   try {

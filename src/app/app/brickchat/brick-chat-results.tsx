@@ -5,8 +5,6 @@ import { useUser } from "@/hooks/use-user";
 import { useUpdateUserMutation } from "@/hooks/user-hooks";
 import { safeStorage } from "@/libs/browser-utils";
 import {
-  BRICK360_CATEGORY,
-  Brick360CategoryInfo,
   LocalStorageKeys,
 } from "@/libs/constants";
 import {
@@ -16,6 +14,7 @@ import {
 import {
   capitalize,
   captureAnalyticsEvent,
+  getOverallScore,
   getSaveCollectionIndex,
   removeDuplicatesAndPrepend,
   rupeeAmountFormat,
@@ -39,85 +38,72 @@ import DynamicReactIcon, {
 } from "../../../components/common/dynamic-react-icon";
 import ProjectImageCarousel from "./project-image-carousel";
 import IvyListingGalleryModal from "./ivy-listing-gallery-modal";
-import GradientBar from "@/components/common/grading-bar";
+import ScoreGauge from "@/components/common/score-gauge";
 import styles from "./brick-chat-results.module.css";
 import { useDevice } from "@/hooks/use-device";
 
-// pillar order for the minimal card's 2x2 ratings grid (row by row)
-const SCORE_PILLARS = [
-  BRICK360_CATEGORY.areaConnectivity,
-  BRICK360_CATEGORY.property,
-  BRICK360_CATEGORY.financials,
-  BRICK360_CATEGORY.developer,
-] as const;
-
-// ratings are stored 0-100; shown out of 5 (same scale as GradientBar's
-// badge) to one decimal - "-" for an unrated pillar
-const formatPillarRating = (rating?: number | null) =>
-  rating ? (Math.round(rating / 2) / 10).toFixed(1) : "-";
-
-// 2x2 grid of the project's per-pillar ratings (pillar name, score out of 5)
-// - nothing for an unscored project
-const ScoreRatingsGrid = ({
+// opens a project's 360 view, led by its overall score (no gauge when the
+// project is unscored) - the same button on every project card
+const View360Button = ({
   scoreRatings,
-  fontScale = 1,
+  onClick,
   style,
 }: {
   scoreRatings?: ProjectResult["scoreRatings"];
-  fontScale?: number;
+  onClick: () => void;
   style?: React.CSSProperties;
-}) =>
-  scoreRatings ? (
-    <div
+}) => {
+  const overallScore = getOverallScore(scoreRatings);
+  return (
+    <Flex
+      id="project-details"
+      align="center"
+      justify="center"
+      gap={6}
+      onClick={(e) => {
+        // cards are wrapped in a Link - don't navigate on click
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      }}
       style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        columnGap: 6,
-        rowGap: 2,
-        border: `0px solid ${COLORS.borderColor}`,
-        backgroundColor: COLORS.bgColor,
-        padding: "2px",
-        borderRadius: 3,
-        margin: "0 2px",
+        height: 30,
+        flexShrink: 0,
+        padding: "2px 6px",
+        borderRadius: 4,
+        backgroundColor: "#f1f2f3",
+        cursor: "pointer",
+        color: COLORS.textColorDark,
+        fontSize: FONT_SIZE.SUB_TEXT,
+        fontWeight: 400,
+        whiteSpace: "nowrap",
         ...style,
       }}
     >
-      {SCORE_PILLARS.map((pillar) => (
-        <Flex key={pillar} align="center" justify="space-between" gap={4}>
-          <Typography.Text
-            style={{
-              fontSize: FONT_SIZE.NOTE * fontScale,
-              color: COLORS.textColorMedium,
-            }}
-            ellipsis
-          >
-            {Brick360CategoryInfo[pillar].title}
-          </Typography.Text>
-          <Flex align="center" gap={3} style={{ flexShrink: 0 }}>
-            <Typography.Text
-              style={{
-                fontSize: FONT_SIZE.SUB_TEXT * fontScale,
-                fontWeight: 500,
-                color: scoreRatings[pillar]
-                  ? COLORS.textColorDark
-                  : COLORS.textColorLight,
-              }}
-            >
-              {formatPillarRating(scoreRatings[pillar])}
-            </Typography.Text>
-            {/* same smiley as each pillar's section title in brick360-inline */}
-            {scoreRatings[pillar] ? (
-              <GradientBar
-                value={scoreRatings[pillar] as number}
-                showSmileyOnly
-                smileySize={Math.round(12 * fontScale)}
-              />
-            ) : null}
-          </Flex>
-        </Flex>
-      ))}
-    </div>
-  ) : null;
+      {overallScore ? <ScoreGauge value={overallScore} /> : null}
+      View 360 Details
+    </Flex>
+  );
+};
+
+// on a developer partner's project, over the top left of the card's image. No
+// zIndex: the badge's tip reaches the carousel's back arrow, which has to
+// stay on top and clickable
+const AssistBadge = () => (
+  <Tooltip title="Brickfi Assist Available">
+    <img
+      src="/images/brickfi-assist-badge.png"
+      alt="Brickfi Assist"
+      style={{
+        position: "absolute",
+        top: 8,
+        left: 8,
+        width: 32,
+        height: "auto",
+      }}
+    />
+  </Tooltip>
+);
 
 interface BrickChatResultsProps {
   results: ProjectResult[];
@@ -578,6 +564,7 @@ export default function BrickChatResults({
                       </Typography.Text>
                     </Flex>
                   )}
+                  {project.isDeveloperPartner && <AssistBadge />}
                 </div>
               }
             >
@@ -625,45 +612,8 @@ export default function BrickChatResults({
                     {getHomeTypeAndPrice(project)}
                   </Typography.Text>
                 ) : null}
-                <ScoreRatingsGrid
-                  scoreRatings={project.scoreRatings}
-                  style={{ padding: "0 6px 2px" }}
-                />
-                <Flex align="flex-start" gap={0} style={{ padding: "4px 4px" }}>
-                  {onSelectProject && (
-                    <Flex
-                      id="project-details"
-                      align="center"
-                      justify="center"
-                      onClick={(e) => {
-                        // cards are wrapped in a Link - don't navigate on icon click
-                        e.preventDefault();
-                        e.stopPropagation();
-                        openBrick360(project, "card");
-                      }}
-                      style={{
-                        height: 24,
-                        flexShrink: 0,
-                        padding: "2px 4px",
-                        borderRadius: 4,
-                        border: `1px solid ${COLORS.borderColorDark}`,
-                        backgroundColor: "white",
-                        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
-                        cursor: "pointer",
-                        color: COLORS.textColorDark,
-                        fontSize: FONT_SIZE.SUB_TEXT,
-                      }}
-                    >
-                      {/* <DynamicReactIcon
-                      iconName={project.projectStatus === "report-verified" ? "TbView360Number": "BiDetail"}
-                      iconSet={project.projectStatus === "report-verified" ? "tb": "bi"}
-                      size={18}
-                      color={project.projectStatus === "report-verified" ? "white": COLORS.primaryColor}
-                    /> */}
-                      View 360 Details
-                    </Flex>
-                  )}
-                  <Flex align="center" gap={4} style={{ marginLeft: "auto" }}>
+                <Flex align="center" gap={0} style={{ padding: "4px 4px" }}>
+                  <Flex align="center" gap={4}>
                     {project.lvnzyProjectId && (
                       <Tooltip title={saveTooltip(project.lvnzyProjectId)}>
                         <Flex
@@ -694,6 +644,13 @@ export default function BrickChatResults({
                       </Tooltip>
                     )}
                   </Flex>
+                  {onSelectProject && (
+                    <View360Button
+                      scoreRatings={project.scoreRatings}
+                      onClick={() => openBrick360(project, "card")}
+                      style={{ marginLeft: "auto" }}
+                    />
+                  )}
                 </Flex>
               </Flex>
             </Card>
@@ -717,16 +674,16 @@ export default function BrickChatResults({
         onClose={() => setIvyGalleryProject(null)}
       />
       {orderResults(results, skipSort).map((project) => {
-        // no one-liner in a list of 3+ projects: the ratings grid is hidden
-        // too (see below), so the card shrinks to a narrow 175px
+        // no one-liner in a list of 3+ projects: a narrower card, just wide
+        // enough for the action row (save, locate, View 360 Details)
         const compactCard =
           (skipOneLiner || !project.oneLiner) && results.length > 2;
         return (
-          <Flex style={{ width: compactCard ? 175 : isMobile ? 300 : 225 }}>
+          <Flex style={{ width: compactCard ? 210 : isMobile ? 300 : 225 }}>
             <Card
               hoverable
               style={{
-                width: compactCard ? 175 : isMobile ? 250 : 225,
+                width: compactCard ? 210 : isMobile ? 250 : 225,
                 borderRadius: 12,
                 // column so the body fills the card - the row stretches every
                 // card to the tallest one, and the action row below is pinned
@@ -748,7 +705,7 @@ export default function BrickChatResults({
               cover={
                 <div
                   style={{
-                    height: isMobile ? 125 : 100,
+                    height: isMobile ? 150 : 125,
                     width: "100%",
                     backgroundColor: COLORS.bgColor,
                     position: "relative",
@@ -781,6 +738,7 @@ export default function BrickChatResults({
                       </Typography.Text>
                     </Flex>
                   )}
+                  {project.isDeveloperPartner && <AssistBadge />}
                   <MetaTag
                     label={getMatchConfig(project)?.label}
                     color={getMatchConfig(project)?.color}
@@ -880,17 +838,6 @@ export default function BrickChatResults({
                     {getHomeTypeAndPrice(project)}
                   </Typography.Text>
                 ) : null}
-                {/* pillar ratings - same as the minimal (pinned) card, and
-                  likewise only in place of the one-liner; only for short
-                  lists (up to 2 projects), where there's room to compare */}
-                {(skipOneLiner || !project.oneLiner) && !compactCard ? (
-                  <ScoreRatingsGrid
-                    scoreRatings={project.scoreRatings}
-                    fontScale={isMobile ? 1.15 : 1}
-                    style={{ marginBottom: 8 }}
-                  />
-                ) : null}
-
                 {!skipOneLiner && project.oneLiner && (
                   <Typography.Paragraph
                     style={{
@@ -899,7 +846,7 @@ export default function BrickChatResults({
                       lineHeight: "130%",
                       borderRadius: 4,
                       marginTop: 0,
-                      marginBottom: 8,
+                      marginBottom: 0,
                       fontWeight: 400,
                       cursor: "pointer",
                     }}
@@ -913,8 +860,9 @@ export default function BrickChatResults({
                   </Typography.Paragraph>
                 )}
                 <Flex
-                  style={{ width: "100%", marginTop: "auto", paddingTop: 8 }}
-                  gap={8 * (isMobile ? 1.2 : 1)}
+                  align="center"
+                  style={{ width: "100%", marginTop: "auto", paddingTop: 4 }}
+                  gap={4 * (isMobile ? 1.2 : 1)}
                 >
                   {project.lvnzyProjectId && (
                     <Tooltip title={saveTooltip(project.lvnzyProjectId)}>
@@ -975,66 +923,12 @@ export default function BrickChatResults({
                       </Tooltip>
                     )}
 
-                  {project.isDeveloperPartner &&
-                    user?._id &&
-                    ["admin", "member"].includes(user.role || "") && (
-                      <Tooltip title="Brickfi Assist Available">
-                        <Flex
-                          align="center"
-                          justify="center"
-                          style={{
-                            width: 20 * (isMobile ? 1.2 : 1),
-                            height: 20 * (isMobile ? 1.2 : 1),
-                            flexShrink: 0,
-                            borderRadius: "50%",
-                            backgroundColor: "rgba(255, 255, 255, 0.9)",
-                            boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
-                          }}
-                        >
-                          <DynamicReactIcon
-                            iconName="FaPeopleArrows"
-                            iconSet="fa6"
-                            size={14 * (isMobile ? 1.15 : 1)}
-                            color={COLORS.primaryColor}
-                          />
-                        </Flex>
-                      </Tooltip>
-                    )}
-
                   {onSelectProject && (
-                    <Flex
-                      id="project-details"
-                      align="center"
-                      justify="center"
-                      onClick={(e) => {
-                        // cards are wrapped in a Link - don't navigate on icon click
-                        e.preventDefault();
-                        e.stopPropagation();
-                        openBrick360(project, "card");
-                      }}
-                      style={{
-                        height: 24,
-                        marginLeft: "auto",
-                        flexShrink: 0,
-                        padding: "2px 4px",
-                        borderRadius: 4,
-                        backgroundColor: COLORS.textColorDark,
-                        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
-                        cursor: "pointer",
-                        color: "white",
-                        fontSize: FONT_SIZE.SUB_TEXT,
-                        marginRight: 4,
-                        marginBottom: 4,
-                      }}
-                    >
-                      {/* <DynamicReactIcon
-                      iconName={project.projectStatus === "report-verified" ? "TbView360Number": "BiDetail"}
-                      iconSet={project.projectStatus === "report-verified" ? "tb": "bi"}
-                      size={18}
-                      color={project.projectStatus === "report-verified" ? "white": COLORS.primaryColor}
-                    /> */}
-                      360 Details
-                    </Flex>
+                    <View360Button
+                      scoreRatings={project.scoreRatings}
+                      onClick={() => openBrick360(project, "card")}
+                      style={{ marginLeft: "auto" }}
+                    />
                   )}
                 </Flex>
               </Flex>
@@ -1067,7 +961,7 @@ export function BrickChatResultsSkeleton({ count = 4 }: { count?: number }) {
             cover={
               <Skeleton.Node
                 active
-                style={{ width: 200, height: 100, borderRadius: 0 }}
+                style={{ width: 200, height: 125, borderRadius: 0 }}
               >
                 <span />
               </Skeleton.Node>

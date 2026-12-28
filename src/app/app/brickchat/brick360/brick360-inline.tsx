@@ -9,7 +9,7 @@ import { useFetchLvnzyProjectBySlug } from "@/hooks/use-lvnzy-project";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 
 import { BRICK360_CATEGORY, Brick360CategoryInfo } from "@/libs/constants";
-import { getCategoryScore } from "@/libs/lvnzy-helper";
+import { getCategoryScore, getOverallScore } from "@/libs/lvnzy-helper";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import { LvnzyProject } from "@/types/LvnzyProject";
 import {
@@ -19,7 +19,7 @@ import {
   PillarMapConfig,
   TimelineTab,
 } from "./tabs";
-import GradientBar from "@/components/common/grading-bar";
+import ScoreGauge from "@/components/common/score-gauge";
 import { MediaTab } from "@/components/brick-360/media-tab";
 import { ProjectHeader } from "@/components/brick-360/project-header";
 import styles from "./brick360-inline.module.css";
@@ -453,10 +453,7 @@ export function Brick360Inline({
           align="center"
           gap={4}
           style={{
-            padding:
-              isActive && categoryScore
-                ? "0px 0 0px 8px"
-                : "2px 8px",
+            padding: "2px 8px",
           }}
           vertical
         >
@@ -481,13 +478,6 @@ export function Brick360Inline({
             >
               {tab.label}
             </Typography.Text>
-            {categoryScore ? (
-              <GradientBar
-                value={getCategoryScore(categoryScore)}
-                showSmileyOnly
-                smileySize={20}
-              ></GradientBar>
-            ) : null}
           </Flex>
         </Flex>
       ),
@@ -558,6 +548,16 @@ export function Brick360Inline({
     .sort((a: any, b: any) => previewImageRank(a) - previewImageRank(b))
     .slice(0, 10);
 
+  // same overall score as on the project's card in the chat
+  const overallScore = getOverallScore(
+    Object.fromEntries(
+      PILLAR_KEYS.map((key) => [
+        key,
+        getCategoryScore((lvnzyProject?.score as any)?.[key]),
+      ]),
+    ),
+  );
+
   return (
     <Flex vertical style={containerStyle(isClosing)}>
       {onClose ? <CloseButton onClick={handleClose} /> : null}
@@ -599,6 +599,28 @@ export function Brick360Inline({
               />
             ))}
           </Flex>
+          {/* overall score - stays put while the strip scrolls under it;
+              clicks go through to the images */}
+          {overallScore ? (
+            <Flex
+              style={{
+                position: "absolute",
+                bottom: 8,
+                left: 16,
+                padding: "3px 4.5px",
+                borderRadius: 6,
+                // see-through; the blur keeps the rating readable over photos
+                backgroundColor: "rgba(255, 255, 255, 0.9)",
+                backdropFilter: "blur(6px)",
+                WebkitBackdropFilter: "blur(6px)",
+                color: COLORS.textColorDark,
+                boxShadow: "0 1px 4px rgba(0, 0, 0, 0.2)",
+                pointerEvents: "none",
+              }}
+            >
+              <ScoreGauge value={overallScore} width={39} />
+            </Flex>
+          ) : null}
           <Button
             size="small"
             onClick={() => openGallery()}
@@ -697,11 +719,15 @@ export function Brick360Inline({
                 {item.title}
               </Typography.Title>
               {item.categoryScore ? (
-                <GradientBar
-                  value={getCategoryScore(item.categoryScore)}
-                  showSmileyOnly
-                  smileySize={isMobile ? 24: 28}
-                ></GradientBar>
+                // pushed to the right edge of the header row
+                <Flex
+                  style={{ marginLeft: "auto", color: COLORS.textColorDark }}
+                >
+                  <ScoreGauge
+                    value={getCategoryScore(item.categoryScore)}
+                    width={isMobile ? 42 : 48}
+                  />
+                </Flex>
               ) : null}
             </Flex>
             {lockedSections?.keys.includes(item.key) ? (
