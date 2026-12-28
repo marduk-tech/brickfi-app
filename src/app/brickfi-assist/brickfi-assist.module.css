@@ -1,0 +1,205 @@
+.page {
+  /* LandingHeader is fixed to the top at this height */
+  padding-top: 92px;
+  background-color: #fef7f7;
+  color: #0c4a6d;
+  letter-spacing: -0.2px;
+}
+
+.page img {
+  display: block;
+  flex-shrink: 0;
+}
+
+.page h1,
+.page h2,
+.page p {
+  margin: 0;
+}
+
+.content {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 40px 48px;
+}
+
+/* wider than .content: intro on the left 60%, photo on the right 40% -
+   stacked on tablets and phones */
+.hero {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: center;
+  width: 90%;
+  margin: 0 auto;
+  padding-top: 56px;
+}
+
+.intro {
+  padding-right: 64px;
+}
+
+.intro h1 {
+  font-size: clamp(40px, 4.4vw, 80px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+
+.cashback {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 9px 20px 9px 14px;
+  border-radius: 44px;
+  background-color: #3ab6ff;
+  color: white;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.page .photo {
+  width: 100%;
+  height: auto;
+  /* the photo's background is white - this lets the page color through it */
+  mix-blend-mode: multiply;
+}
+
+.features {
+  list-style: none;
+  margin: 104px 0 96px;
+  padding: 0;
+}
+
+/* label and one liner on the left, icon and text on the right - stacked on
+   phones */
+.feature {
+  display: grid;
+  /* 300px just fits the longest one liner */
+  grid-template-columns: min(300px, 42%) 1fr;
+  align-items: center;
+  gap: 40px;
+}
+
+.feature:not(:last-child) {
+  margin-bottom: 88px;
+}
+
+.feature h2 {
+  font-size: 36px;
+  line-height: 42px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  text-wrap: balance;
+}
+
+.label {
+  display: block;
+  margin-bottom: 14px;
+  color: #d9604a;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.feature img {
+  margin-bottom: 12px;
+}
+
+.feature p {
+  font-size: 18px;
+  line-height: 34px;
+}
+
+.terms {
+  max-width: 640px;
+}
+
+.terms h2 {
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.terms p {
+  font-size: 12px;
+  line-height: 17px;
+  color: #6f6b6b;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .intro {
+    padding-right: 0;
+  }
+
+  .page .photo {
+    max-width: 420px;
+    margin: 0 auto;
+  }
+}
+
+/* phones - same breakpoint as useDevice's isMobile */
+@media (max-width: 576px) {
+  .content {
+    padding: 0 24px 36px;
+  }
+
+  .hero {
+    width: auto;
+    margin: 0 24px;
+    padding-top: 28px;
+  }
+
+  .intro h1 {
+    font-size: 32px;
+    line-height: 39px;
+    letter-spacing: -0.7px;
+  }
+
+  .cashback {
+    margin-top: 20px;
+    font-size: 15px;
+  }
+
+  .features {
+    margin: 56px 0;
+  }
+
+  .feature {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .feature:not(:last-child) {
+    margin-bottom: 56px;
+  }
+
+  .feature h2 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .label {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .feature img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .feature p {
+    font-size: 16px;
+    line-height: 26px;
+  }
+}
