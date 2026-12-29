@@ -871,8 +871,21 @@ export function BrickChatCore({
   ]);
 
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [shareLink, setShareLink] = useState<string>();
-  const [sharePreparing, setSharePreparing] = useState(false);
+  // which link the share dialog shows - none until one of its buttons is
+  // clicked
+  const [shareTarget, setShareTarget] = useState<"conversation" | "project">();
+  const [conversationLink, setConversationLink] = useState<string>();
+  // the open report's project, linked as /app/<slug> (opens it in the chat
+  // page) - only while a report is open
+  const shareProjectSlug = brick360InlineShown
+    ? selectedProject?.projectSlug
+    : undefined;
+  const shareLink =
+    shareTarget === "conversation"
+      ? conversationLink
+      : shareTarget === "project" && shareProjectSlug
+      ? `${window.location.origin}/app/${encodeURIComponent(shareProjectSlug)}`
+      : undefined;
 
   const initialQuestionFilledRef = useRef(false);
 
@@ -1590,15 +1603,20 @@ export function BrickChatCore({
     syncThreadUrl(undefined, { dropParams: ["sharedBy"] });
   };
 
-  const handleShare = async () => {
+  const handleOpenShare = () => {
+    setShareTarget(undefined);
+    setConversationLink(undefined);
+    setShareModalOpen(true);
+  };
+
+  const handleShareConversation = async () => {
     const threadId = activeThreadId || selectedThreadId;
     if (!threadId || !user?._id) {
       return;
     }
 
-    setShareModalOpen(true);
-    setSharePreparing(true);
-    setShareLink(undefined);
+    setShareTarget("conversation");
+    if (conversationLink) return;
 
     try {
       await shareThread(user._id, threadId);
@@ -1607,13 +1625,14 @@ export function BrickChatCore({
       const link = `${
         window.location.origin
       }/app/brickchat/${encodeURIComponent(threadId)}?sharedBy=${user._id}`;
-      setShareLink(link);
+      setConversationLink(link);
     } catch (error) {
       console.error("Failed to prepare share link:", error);
       messageApi.error("Failed to create share link. Please try again.");
-      setShareModalOpen(false);
-    } finally {
-      setSharePreparing(false);
+      // back to no link, unless the project's was picked meanwhile
+      setShareTarget((target) =>
+        target === "conversation" ? undefined : target,
+      );
     }
   };
 
@@ -1941,9 +1960,9 @@ export function BrickChatCore({
                   userId={user._id}
                 />
               )}
-              {/* guests can't share - handleShare needs a user id */}
+              {/* guests can't share - sharing a thread needs a user id */}
               {user?._id && (activeThreadId || selectedThreadId) && (
-                <Tooltip title="Share chat">
+                <Tooltip title="Share">
                   <Button
                     type="text"
                     style={{
@@ -1960,7 +1979,7 @@ export function BrickChatCore({
                         size={18}
                       />
                     }
-                    onClick={handleShare}
+                    onClick={handleOpenShare}
                   />
                 </Tooltip>
               )}
@@ -2880,19 +2899,65 @@ export function BrickChatCore({
         onCancel={() => setShareModalOpen(false)}
         footer={null}
         closable
-        title="Share this chat"
+        title="Share"
         styles={{ content: { padding: 24 } }}
       >
-        <Typography.Paragraph
-          style={{
-            color: COLORS.textColorMedium,
-            fontSize: FONT_SIZE.HEADING_4,
-            lineHeight: "125%",
-          }}
-        >
-          Anyone with this link can open this conversation and continue.
-        </Typography.Paragraph>
-        {sharePreparing || !shareLink ? (
+        {/* long project names wrap, cut off after two lines to fit the height;
+            the buttons stack when they don't fit side by side (mobile) */}
+        <Flex gap={12} wrap>
+          <Button
+            type={shareTarget === "conversation" ? "primary" : "default"}
+            onClick={handleShareConversation}
+            style={{
+              maxWidth: 250,
+              height: 50,
+              whiteSpace: "normal",
+              lineHeight: 1.25,
+              fontSize: 14,
+            }}
+          >
+            Share This Conversation
+          </Button>
+          {shareProjectSlug && (
+            <Button
+              type={shareTarget === "project" ? "primary" : "default"}
+              onClick={() => setShareTarget("project")}
+              style={{
+                maxWidth: 250,
+                height: 50,
+                whiteSpace: "normal",
+                lineHeight: 1.25,
+                fontSize: 14,
+              }}
+            >
+              <span
+                style={{
+                  display: "-webkit-box",
+                  WebkitBoxOrient: "vertical",
+                  WebkitLineClamp: 2,
+                  overflow: "hidden",
+                }}
+              >
+                Share {selectedProject?.projectName}
+              </span>
+            </Button>
+          )}
+        </Flex>
+        {shareTarget && (
+          <Typography.Paragraph
+            style={{
+              color: COLORS.textColorMedium,
+              fontSize: FONT_SIZE.HEADING_4,
+              lineHeight: "125%",
+              marginTop: 16,
+            }}
+          >
+            {shareTarget === "conversation"
+              ? "Anyone with this link can open this conversation and continue."
+              : "Anyone with this link can open this project on Brickfi."}
+          </Typography.Paragraph>
+        )}
+        {!shareTarget ? null : !shareLink ? (
           <Flex justify="center" style={{ padding: 16 }}>
             <Spin />
           </Flex>
