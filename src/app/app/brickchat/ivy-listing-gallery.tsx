@@ -98,7 +98,7 @@ export default function IvyListingGallery({
 
   return (
     <Flex vertical gap={16}>
-      {/* listing filters - same pills as ProjectGalleryV2's tag filters */}
+      {/* listing filters */}
       <Flex
         gap={8}
         style={{

@@ -3,7 +3,7 @@ import { ProjectGalleryV2 } from "../project-images-gallery-v2";
 
 interface MediaTabProps {
   lvnzyProject: any;
-  /** Gallery tag filter to open on (see ProjectGalleryV2's initialTag). */
+  /** Gallery tag to open scrolled to (see ProjectGalleryV2's initialTag). */
   initialTag?: string;
 }
 

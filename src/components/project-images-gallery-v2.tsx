@@ -1,8 +1,14 @@
 import { Flex, Image, Tag, Typography } from "antd";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "../theme/gallery.css";
 import { COLORS, FONT_SIZE } from "../theme/style-constants";
 import { IMedia } from "../types/Project";
+import DynamicReactIcon, { IconSetKey } from "./common/dynamic-react-icon";
+import {
+  isPlayableVideo,
+  videoEmbedUrl,
+  VideoThumbnail,
+} from "./common/video-thumbnail";
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 
 // fixed order for tags
@@ -14,6 +20,61 @@ const TAGS_ORDER = [
   "floorplan",
   "construction",
 ];
+
+const TAG_ICONS: Record<string, { iconName: string; iconSet: IconSetKey }> = {
+  all: { iconName: "MdOutlineGridView", iconSet: "md" },
+  Videos: { iconName: "MdOutlineSmartDisplay", iconSet: "md" },
+  exterior: { iconName: "MdOutlineApartment", iconSet: "md" },
+  layout: { iconName: "MdOutlineMap", iconSet: "md" },
+  amenities: { iconName: "MdOutlinePool", iconSet: "md" },
+  house: { iconName: "MdOutlineChair", iconSet: "md" },
+  // same icon as the report's Floorplans tab
+  floorplan: { iconName: "RiLayout2Fill", iconSet: "ri" },
+  construction: { iconName: "MdOutlineConstruction", iconSet: "md" },
+};
+const DEFAULT_TAG_ICON = {
+  iconName: "MdOutlinePhotoLibrary",
+  iconSet: "md",
+} as const;
+
+const TAG_LABELS: Record<string, string> = {
+  layout: "masterplan",
+  construction: "Actual Site",
+};
+const tagLabel = (tag: string) => TAG_LABELS[tag] || tag;
+
+// kept clear between the tag bar and the section scrolled to
+const SECTION_GAP = 8;
+
+// the closest ancestor that scrolls (the modal's body)
+const scrollParentOf = (el: HTMLElement | null): HTMLElement | null => {
+  let parent = el?.parentElement || null;
+  while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) {
+    parent = parent.parentElement;
+  }
+  return parent;
+};
+
+// Fills its gallery tile: the thumbnail, then the player once it's clicked
+const GalleryVideo = ({ video }: { video: IMedia["video"] }) => {
+  const [playing, setPlaying] = useState(false);
+  return playing ? (
+    <iframe
+      src={videoEmbedUrl(video)}
+      title={video?.caption || "Project video"}
+      className="gallery-video-frame"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+    />
+  ) : (
+    <VideoThumbnail
+      video={video}
+      onClick={() => setPlaying(true)}
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+    />
+  );
+};
+
 export const ProjectGalleryV2 = ({
   media,
   selectedImageId,
@@ -21,72 +82,14 @@ export const ProjectGalleryV2 = ({
 }: {
   media: IMedia[];
   selectedImageId: string | null;
-  /** Tag filter to start on (e.g. "layout") - falls back to "all" when the
-   * media has no such tag. */
+  /** Tag to open scrolled to (e.g. "layout") - falls back to "all", the top,
+   * when the media has no such tag. */
   initialTag?: string;
 }) => {
 
-  const allTags = useMemo(() => {
-    const tags = new Set<string>();
-    const hasVideos = media.some(
-      (item) =>
-        item.type === "video" &&
-        item.video &&
-        (item.video.youtubeUrl ||
-          item.video.vimeoUrl ||
-          item.video.bunnyLibraryId),
-    );
-
-    media.forEach((item) => {
-      // Extract tags from images
-      if (item.type === "image" && item.image?.tags) {
-        item.image.tags.forEach((tag) => {
-          if (tag !== "na") {
-            tags.add(tag);
-          }
-        });
-      }
-      // Extract tags from videos
-      if (item.type === "video" && item.video?.tags) {
-        item.video.tags.forEach((tag) => {
-          if (tag !== "na") {
-            tags.add(tag);
-          }
-        });
-      }
-    });
-
-    const tagArray = ["all"];
-
-    TAGS_ORDER.forEach((tag) => {
-      if (tags.has(tag)) {
-        tagArray.push(tag);
-      }
-    });
-
-    // Keep "Videos" as the last tag
-    if (hasVideos) {
-      tagArray.push("Videos");
-    }
-
-    return tagArray;
-  }, [media]);
-
-  const [selectedTag, setSelectedTag] = useState<string>(() =>
-    initialTag && allTags.includes(initialTag) ? initialTag : "all",
-  );
-
   const groupedImages = useMemo(() => {
     // Filter videos first
-    const videoMedia = media.filter(
-      (item) =>
-        item.type === "video" &&
-        item.video &&
-        (item.video.youtubeUrl ||
-          item.video.vimeoUrl ||
-          item.video.bunnyLibraryId) &&
-        (!item.video.tags || !item.video.tags.includes("na")),
-    );
+    const videoMedia = media.filter(isPlayableVideo);
     const imageMedia = media
       .filter(
         (item) =>
@@ -104,6 +107,11 @@ export const ProjectGalleryV2 = ({
     const allMedia = [...videoMedia, ...imageMedia];
     const result: Record<string, IMedia[]> = {};
 
+    // "Videos" is the first group
+    if (videoMedia.length > 0) {
+      result["Videos"] = videoMedia;
+    }
+
     allMedia.forEach((item) => {
       const tags = item.type === "image" ? item.image?.tags : item.video?.tags;
       if (tags && tags.length > 0) {
@@ -112,14 +120,8 @@ export const ProjectGalleryV2 = ({
         }
         result[tags[0]].push(item);
       }
-      // Media without tags will only appear when "all" is selected
-      // They won't be grouped under any specific tag
+      // images without tags aren't in any section, so they aren't shown
     });
-
-    // Keep "Videos" as the last group
-    if (videoMedia.length > 0) {
-      result["Videos"] = videoMedia;
-    }
 
     // Sort videos first, then images
     Object.keys(result).forEach((tag) => {
@@ -146,71 +148,176 @@ export const ProjectGalleryV2 = ({
     return result;
   }, [media, selectedImageId]);
 
-  const filteredImages = useMemo((): [string, IMedia[]][] => {
-    if (selectedTag === "all") {
-      const result = Object.entries(groupedImages);
+  // the sections, in the tag bar's order
+  const sections = useMemo(
+    (): [string, IMedia[]][] =>
+      ["Videos", ...TAGS_ORDER]
+        .filter((tag) => groupedImages[tag])
+        .map((tag) => [tag, groupedImages[tag]]),
+    [groupedImages],
+  );
+  const allTags = ["all", ...sections.map(([tag]) => tag)];
 
-      return result;
-    }
-    if (groupedImages[selectedTag]) {
-      return [[selectedTag, groupedImages[selectedTag]]];
-    }
-    return [];
-  }, [selectedTag, groupedImages]);
+  // --- tag bar: click to scroll, scroll to highlight ---
+  const [selectedTag, setSelectedTag] = useState<string>(() =>
+    initialTag && allTags.includes(initialTag) ? initialTag : "all",
+  );
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const tagBarRef = useRef<HTMLDivElement | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  // The tag being scrolled to - it stays highlighted, and in place as the
+  // images above it load and push it down, until the user scrolls themselves
+  const pinnedTag = useRef<string | null>(
+    selectedTag === "all" ? null : selectedTag,
+  );
+
+  // Offsets rather than getBoundingClientRect, which the modal's opening zoom
+  // scales. They're from the top of the gallery, so this relies on it being
+  // the first thing in the element that scrolls.
+  const scrollToTag = (tag: string, behavior: ScrollBehavior) => {
+    const section = sectionRefs.current[tag];
+    const barHeight = tagBarRef.current?.offsetHeight || 0;
+    scrollParentOf(containerRef.current)?.scrollTo({
+      top: section ? section.offsetTop - barHeight - SECTION_GAP : 0,
+      behavior,
+    });
+  };
+
+  const selectTag = (tag: string) => {
+    pinnedTag.current = tag;
+    setSelectedTag(tag);
+    scrollToTag(tag, "smooth");
+  };
+
+  const sectionTags = sections.map(([tag]) => tag).join(",");
+  useEffect(() => {
+    const container = containerRef.current;
+    const scroller = scrollParentOf(container);
+    if (!container || !scroller) return;
+
+    // the last section to have reached the bar, "all" above the first one
+    const onScroll = () => {
+      if (pinnedTag.current) return;
+      const tags = sectionTags.split(",");
+      const line =
+        scroller.scrollTop +
+        (tagBarRef.current?.offsetHeight || 0) +
+        SECTION_GAP +
+        2;
+      let active = "all";
+      tags.forEach((tag) => {
+        const section = sectionRefs.current[tag];
+        if (section && section.offsetTop <= line) active = tag;
+      });
+      // the last sections can be too short to ever reach it
+      const atBottom =
+        scroller.scrollTop > 0 &&
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      setSelectedTag(atBottom ? tags[tags.length - 1] : active);
+    };
+    const unpin = () => {
+      pinnedTag.current = null;
+    };
+    const userScrollEvents = ["wheel", "touchmove", "pointerdown", "keydown"];
+
+    // also runs once at the start, which scrolls to initialTag
+    const observer = new ResizeObserver(() => {
+      if (pinnedTag.current) scrollToTag(pinnedTag.current, "auto");
+    });
+    observer.observe(container);
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    userScrollEvents.forEach((name) =>
+      scroller.addEventListener(name, unpin, { passive: true }),
+    );
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener("scroll", onScroll);
+      userScrollEvents.forEach((name) =>
+        scroller.removeEventListener(name, unpin),
+      );
+    };
+  }, [sectionTags]);
+
+  // keep the highlighted tag in the middle of the bar
+  useEffect(() => {
+    const bar = tagBarRef.current;
+    const tab = bar?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!bar || !tab) return;
+    bar.scrollTo({
+      left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [selectedTag]);
 
   return (
-    <Flex vertical gap={16}>
-      {/* Tag Filters */}
-      <Flex
-        style={{
-          width: "100%",
-          overflowX: "scroll",
-          whiteSpace: "nowrap",
-          scrollbarWidth: "none",
-          marginBottom: 16,
-          marginTop: 16
-        }}
-        gap={8}
+    <Flex
+      vertical
+      gap={16}
+      ref={containerRef}
+      // the sections' offsetTop is measured from here
+      style={{ position: "relative" }}
+    >
+      {/* Section nav - stays put while the media scrolls under it, like the
+          report's section tabs (brick360-inline.tsx) */}
+      <nav
+        ref={tagBarRef}
+        className="gallery-tag-bar"
+        aria-label="Media sections"
       >
-        {allTags.map((tag) => (
-          <Tag.CheckableTag
-            key={tag}
-            checked={selectedTag === tag}
-            onChange={(checked) => {
-              if (checked) {
-                setSelectedTag(tag);
-              }
-            }}
-            style={{
-              textTransform: "capitalize",
-              border: `2px solid ${
-                selectedTag === tag ? COLORS.primaryColor : COLORS.borderColor
-              }`,
-              marginRight: 0,
-              padding: "4px 12px",
-              borderRadius: 16,
-              fontWeight: 500,
-              fontSize: FONT_SIZE.HEADING_4,
-              backgroundColor:
-                selectedTag === tag ? COLORS.primaryColor : "white",
-              color: selectedTag === tag ? "white" : COLORS.textColorMedium,
-            }}
-          >
-            {tag == "layout"
-              ? "masterplan"
-              : tag == "construction"
-                ? "Actual Site"
-                : tag}
-          </Tag.CheckableTag>
-        ))}
-      </Flex>
-      
+        {allTags.map((tag) => {
+          const selected = selectedTag === tag;
+          const { iconName, iconSet } = TAG_ICONS[tag] || DEFAULT_TAG_ICON;
+          return (
+            <button
+              key={tag}
+              type="button"
+              className="gallery-tag"
+              aria-current={selected ? "true" : undefined}
+              onClick={() => selectTag(tag)}
+            >
+              {/* sized here, so the bar doesn't jump as icons load */}
+              <span
+                className="gallery-tag-icon"
+                style={{
+                  backgroundColor: selected
+                    ? COLORS.primaryColor
+                    : "transparent",
+                }}
+              >
+                <DynamicReactIcon
+                  iconName={iconName}
+                  iconSet={iconSet}
+                  size={22}
+                  color={selected ? "white" : COLORS.textColorDark}
+                />
+              </span>
+              <span
+                style={{
+                  fontSize: FONT_SIZE.PARA,
+                  fontWeight: selected ? 700 : 400,
+                  color: selected
+                    ? COLORS.primaryColor
+                    : COLORS.textColorMedium,
+                }}
+              >
+                {tagLabel(tag)}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
-      {filteredImages.length > 0 ? (
+      {sections.length > 0 ? (
         <Image.PreviewGroup preview={true}>
           <Flex vertical gap={32} style={{ paddingBottom: 80 }}>
-            {filteredImages.map(([tag, images]) => (
-              <Flex key={tag} vertical>
+            {sections.map(([tag, images]) => (
+              <Flex
+                key={tag}
+                vertical
+                ref={(el) => {
+                  sectionRefs.current[tag] = el;
+                }}
+              >
                 <Typography.Text
                   style={{
                     margin: 0,
@@ -220,11 +327,7 @@ export const ProjectGalleryV2 = ({
                     marginBottom: 8
                   }}
                 >
-                  {tag == "layout"
-                    ? "masterplan"
-                    : tag == "construction"
-                      ? "Actual Site"
-                      : tag}
+                  {tagLabel(tag)}
                 </Typography.Text>
                 {tag == "construction" ? <Flex
                     style={{
@@ -262,33 +365,7 @@ export const ProjectGalleryV2 = ({
                         } ${item.type === "video" ? "gallery-item-video" : ""}`}
                       >
                         {item.type === "video" ? (
-                          item.video?.isYoutube ? (
-                            <iframe
-                              src={item.video.youtubeUrl?.replace(
-                                "watch?v=",
-                                "embed/",
-                              )}
-                              className="gallery-video-frame"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                              allowFullScreen
-                            />
-                          ) : item.video?.isVimeo ? (
-                            <iframe
-                              src={`https://player.vimeo.com/video/${item.video.vimeoUrl?.match(
-                                /\/(\d+)/,
-                              )?.[1]}`}
-                              className="gallery-video-frame"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                              allowFullScreen
-                            />
-                          ) : (
-                            <iframe
-                              src={`https://iframe.mediadelivery.net/embed/${item.video?.bunnyLibraryId}/${item.video?.bunnyVideoId}?autoplay=false&loop=false&muted=false&preload=true&responsive=true`}
-                              className="gallery-video-frame"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                              allowFullScreen
-                            />
-                          )
+                          <GalleryVideo video={item.video} />
                         ) : (
                           <Image
                             src={item.image!.url}
@@ -319,7 +396,7 @@ export const ProjectGalleryV2 = ({
         </Image.PreviewGroup>
       ) : (
         <Typography.Text>
-          No media available for the selected tag.
+          No media available.
         </Typography.Text>
       )}
     </Flex>

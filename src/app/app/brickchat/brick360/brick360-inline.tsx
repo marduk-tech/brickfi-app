@@ -21,6 +21,10 @@ import {
 } from "./tabs";
 import ScoreGauge from "@/components/common/score-gauge";
 import { MediaTab } from "@/components/brick-360/media-tab";
+import {
+  isPlayableVideo,
+  VideoThumbnail,
+} from "@/components/common/video-thumbnail";
 import { ProjectHeader } from "@/components/brick-360/project-header";
 import styles from "./brick360-inline.module.css";
 import { buildTimelineEvents } from "./tabs/timeline-events";
@@ -532,7 +536,7 @@ export function Brick360Inline({
     };
   });
 
-  // Up to 10 preview images shown as a horizontal strip right below the
+  // The project's first video (if any), then up to 10 preview images, shown as a horizontal strip right below the
   // header - "See All" opens the full MediaTab (same media/filtering logic)
   // in a modal instead of media having its own top-level tab. Exterior shots
   // first, then amenities, then everything else - stable within each group,
@@ -547,6 +551,9 @@ export function Brick360Inline({
     .filter((m: any) => m.type === "image" && m.image?.url)
     .sort((a: any, b: any) => previewImageRank(a) - previewImageRank(b))
     .slice(0, 10);
+  const previewVideo = (lvnzyProject?.originalProjectId?.media || []).find(
+    isPlayableVideo,
+  );
 
   // same overall score as on the project's card in the chat
   const overallScore = getOverallScore(
@@ -561,7 +568,7 @@ export function Brick360Inline({
   return (
     <Flex vertical style={containerStyle(isClosing)}>
       {onClose ? <CloseButton onClick={handleClose} /> : null}
-   {previewImages.length ? (
+   {previewImages.length || previewVideo ? (
         <div
           style={{
             // 36px clears the close button (top right) when there is one;
@@ -581,13 +588,27 @@ export function Brick360Inline({
             }}
             onClick={() => openGallery()}
           >
+            {previewVideo ? (
+              <VideoThumbnail
+                video={previewVideo.video}
+                eager
+                onClick={() => openGallery("Videos")}
+                style={{
+                  height: "100%",
+                  aspectRatio: "16 / 9",
+                  flexShrink: 0,
+                  borderRadius: 8,
+                  border: `1px solid ${COLORS.borderColorMedium}`,
+                }}
+              />
+            ) : null}
             {previewImages.map((m: any, i: number) => (
               <img
                 key={m._id || m.image.url || i}
                 src={m.image.url}
                 alt={m.image.tags?.[0] || "project media"}
                 loading={i === 0 ? "eager" : "lazy"}
-                fetchPriority={i === 0 ? "high" : "auto"}
+                fetchPriority={i === 0 && !previewVideo ? "high" : "auto"}
                 decoding="async"
                 style={{
                   height: "100%",
