@@ -54,7 +54,7 @@ import {
 } from "antd";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { BiCopy, BiSend } from "react-icons/bi";
+import { BiCopy } from "react-icons/bi";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { v4 as uuidV4 } from "uuid";
@@ -70,6 +70,7 @@ import BrickchatFeedback from "./brickchat-feedback";
 import CollapsibleAnswer from "./collapsible-answer";
 import PinnedProjectResults from "./pinned-project-results";
 import PinnedThreads from "./pinned-threads";
+import SendButton from "./send-button";
 import ReferredLocationChips, {
   ReferredPricingComp,
   ReferredLocationChipItem,
@@ -450,7 +451,6 @@ export function BrickChatCore({
   const [messageApi, messageContextHolder] = message.useMessage();
 
   const [form] = Form.useForm();
-  const questionValue: string | undefined = Form.useWatch("question", form);
   const { user, isLoading: userLoading, refetch: refetchUser } = useUser();
   const updateUser = useUpdateUserMutation({ userId: user?._id || "" });
   const pathname = usePathname();
@@ -2057,25 +2057,15 @@ export function BrickChatCore({
                     }}
                   />
                 </Form.Item>
-                <Button
-                  type="text"
-                  htmlType="submit"
-                  icon={<BiSend size={20} />}
+                <SendButton
+                  form={form}
                   disabled={
                     signInRequired ||
                     chatLoading ||
                     threadyHistoryLoading ||
                     claimingGuestThread ||
-                    isArchivedThread ||
-                    !questionValue?.trim().length
+                    isArchivedThread
                   }
-                  style={{
-                    position: "absolute",
-                    right: 0,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: COLORS.primaryColor,
-                  }}
                 />
               </div>
             )}
