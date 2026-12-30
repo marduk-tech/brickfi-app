@@ -270,7 +270,10 @@ export const Brick360Details = forwardRef<any, Brick360TabProps>(
                     </Typography.Text>
                     {lvnzyProject!.score?.[sc.key] ? (
                       <GradientBar
-                        value={getCategoryScore(lvnzyProject!.score[sc.key])}
+                        value={getCategoryScore(
+                            lvnzyProject!.score[sc.key],
+                            sc.key as BRICK360_CATEGORY,
+                          )}
                         showBadgeOnly={true}
                       ></GradientBar>
                     ) : null}

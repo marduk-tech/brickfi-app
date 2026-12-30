@@ -73,7 +73,7 @@ export interface MapViewGoogleProps {
   highlightedHomeTypes?: string[];
   /** "roadmap" (default) or "hybrid" (satellite + labels) */
   mapTypeId?: "roadmap" | "hybrid";
-  /** Colour roads by rush-hour traffic and show the level in their dialog (default true) - see road-traffic.ts. */
+  /** Colour roads by rush-hour traffic and show the level in their dialog - see road-traffic.ts. MapViewWrapper sets it; true only when no parent does. */
   showTrafficData?: boolean;
 }
 
@@ -130,7 +130,7 @@ function MapViewGoogleInner({
   mapTypeId = "roadmap",
   highlightedHomeTypes,
   primaryProject,
-  showTrafficData = false,
+  showTrafficData = true,
 }: MapViewGoogleProps & { primaryProject?: any }) {
   const { isOpen, content: modalContent, position: modalPosition, openModal, closeModal } = useMapModal();
 

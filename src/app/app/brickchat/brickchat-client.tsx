@@ -124,7 +124,7 @@ export interface ProjectResult {
     lat: number;
     lng: number;
   };
-  // per-primary-pillar average of its sub-pillar ratings (0-100, same scale
+  // per-primary-pillar weighted average of its sub-pillar ratings (0-100, same scale
   // GradientBar takes) - see buildScoreRatings in the backend's
   // project-display-cache.service.js. null when the project isn't scored;
   // a single pillar is null when none of its sub-pillars are rated.

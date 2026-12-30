@@ -18,7 +18,7 @@ import {
   Brick360DataPoints,
   DRIVER_CATEGORIES,
 } from "@/libs/constants";
-import { capitalize } from "@/libs/lvnzy-helper";
+import { capitalize, roundToQuarter } from "@/libs/lvnzy-helper";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import { LvnzyProject } from "@/types/LvnzyProject";
 import { ISurroundingElement } from "@/types/Project";
@@ -66,13 +66,10 @@ const SUB_CRITERIA_ICONS: Record<string, IconType> = {
   growthPotential: LuTrendingUp,
 };
 
-// A 0-100 rating as out of 5, rounded up to one decimal (76 -> "3.8",
-// 77 -> "3.9") - same as RatingBar's number. value / 2 is the out-of-5
-// rating in tenths, so ceil it there to avoid floating point error.
-const getOutOfFiveRating = (value: number) =>
-  (Math.ceil(Math.max(0, Math.min(100, Number(value) || 0)) / 2) / 10).toFixed(
-    1,
-  );
+// A 0-100 rating as out of 5, to the nearest quarter point (see
+// roundToQuarter): 76 -> "3.75", 78 -> "4.00"
+const getOutOfFiveRating = (rating: number) =>
+  (roundToQuarter(rating) / 20).toFixed(2);
 
 // Shared logic behind every per-pillar tab (location-pillar.tsx,
 // developer-pillar.tsx, property-pillar.tsx, financials-pillar.tsx) - split

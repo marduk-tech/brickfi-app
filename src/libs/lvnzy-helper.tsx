@@ -1,7 +1,7 @@
 "use client";
 
 import posthog from "posthog-js";
-import { env, PLACE_TIMELINE } from "./constants";
+import { BRICK360_CATEGORY, env, PLACE_TIMELINE } from "./constants";
 import { useSearchParams } from "next/navigation";
 import { COLORS, FONT_SIZE } from "../theme/style-constants";
 
@@ -141,35 +141,60 @@ export const captureAnalyticsEvent = (event: string, props: any) => {
   }
 };
 
-export const getCategoryScore = (dataPt: any) => {
-  if (!dataPt) {
-    return 0;
-  }
-  let totRating = 0,
-    ct = 0;
-  Object.keys(dataPt).forEach((subPt) => {
-    if (dataPt[subPt]?.rating) {
-      totRating += dataPt[subPt].rating;
-      ct++;
-    }
-  });
-  if (!totRating) {
-    return 0;
-  }
-  return totRating / ct;
+// what a pillar or sub pillar without a score counts as, and shows: 3 out of 5
+export const DEFAULT_PILLAR_SCORE = 60;
+
+// How much each sub pillar counts towards its pillar's score, in %. Keep in
+// step with SCORE_SUB_PILLARS in the backend's project-display-cache.service.js,
+// which scores the project cards.
+const PILLAR_WEIGHTS: Record<BRICK360_CATEGORY, Record<string, number>> = {
+  areaConnectivity: { schoolsOffices: 45, conveniences: 20, transport: 35 },
+  property: { amenities: 30, density: 30, surroundings: 25, landProfile: 15 },
+  financials: { growthPotential: 45, rentalIncome: 25, pricePoint: 30 },
+  developer: { experience: 45, timeCommitment: 20, customerSatisfaction: 35 },
 };
 
-// a project's overall score (0-100): plain average of its pillar scores,
-// skipping unrated pillars - 0 when none are rated
+// A sub pillar's rating (0-100) to the nearest quarter point out of 5, i.e.
+// the nearest 5 here - up from 0.12 (2.4 here) past a quarter: 3.86 -> 3.75,
+// 3.87 -> 4. For display only (the report and the project cards), the stored
+// rating stays as it is. Same as roundToQuarter in the backend's
+// project-display-cache.service.js.
+export const roundToQuarter = (rating: number): number => {
+  const below = Math.floor(rating / 5) * 5;
+  // the tiny margin is for floating point error, 62.4 % 5 being 2.3999...
+  return rating - below >= 2.4 - 1e-6 ? below + 5 : below;
+};
+
+// A pillar's score (0-100): the weighted average of its sub pillars' ratings,
+// one without a rating counting as DEFAULT_PILLAR_SCORE - 0 when none has one.
+// With `quarterRatings`, the ratings go through roundToQuarter first.
+export const getCategoryScore = (
+  dataPt: any,
+  pillar: BRICK360_CATEGORY,
+  { quarterRatings = false }: { quarterRatings?: boolean } = {},
+): number => {
+  const weights = Object.entries(PILLAR_WEIGHTS[pillar] || {});
+  if (!weights.some(([sub]) => dataPt?.[sub]?.rating)) return 0;
+  const total = weights.reduce((sum, [sub, weight]) => {
+    const rating = dataPt[sub]?.rating || DEFAULT_PILLAR_SCORE;
+    return sum + (quarterRatings ? roundToQuarter(rating) : rating) * weight;
+  }, 0);
+  return total / 100;
+};
+
+// a project's overall score (0-100): plain average of its pillar scores, an
+// unrated pillar counting as DEFAULT_PILLAR_SCORE - 0 when none are rated
 export const getOverallScore = (
   pillarScores?: Record<string, number | null | undefined> | null,
 ): number => {
-  const rated = Object.values(pillarScores || {}).filter(
-    (score): score is number => !!score,
+  const pillars = Object.values(BRICK360_CATEGORY);
+  if (!pillars.some((pillar) => pillarScores?.[pillar])) return 0;
+  return (
+    pillars.reduce(
+      (sum, pillar) => sum + (pillarScores?.[pillar] || DEFAULT_PILLAR_SCORE),
+      0,
+    ) / pillars.length
   );
-  return rated.length
-    ? rated.reduce((sum, score) => sum + score, 0) / rated.length
-    : 0;
 };
 
 export const fetchPmtPlan = (txt: any) => {

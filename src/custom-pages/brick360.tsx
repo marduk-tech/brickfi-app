@@ -732,7 +732,10 @@ export default function Brick360() {
                   </Typography.Title>
                   {lvnzyProject!.score?.[sc.key] ? (
                     <GradientBar
-                      value={getCategoryScore(lvnzyProject!.score[sc.key])}
+                      value={getCategoryScore(
+                            lvnzyProject!.score[sc.key],
+                            sc.key as BRICK360_CATEGORY,
+                          )}
                       showBadgeOnly={true}
                     ></GradientBar>
                   ) : null}

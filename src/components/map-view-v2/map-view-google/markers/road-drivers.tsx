@@ -67,7 +67,7 @@ function RoadPolylines(props: RoadDriversProps) {
     isDriverMatchingFilter,
     openModal,
     fetchTravelDurationElement,
-    showTrafficData = false,
+    showTrafficData = true,
   } = props;
 
   useEffect(() => {

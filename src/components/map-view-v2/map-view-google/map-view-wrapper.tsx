@@ -68,12 +68,14 @@ interface MapViewWrapperProps {
   highlightedHomeTypes?: string[];
   /** Kept for backwards-compatibility with existing callers — no longer used. */
   defaultMode?: string;
-  /** Colour roads by rush-hour traffic and show the level in their dialog (default true) - see road-traffic.ts. */
+  /** Colour roads by rush-hour traffic and show the level in their dialog - see road-traffic.ts. */
   showTrafficData?: boolean;
 }
 
 export function MapViewWrapper({
   defaultMode: _defaultMode,
+  // the one place to turn traffic on or off by default - the maps below only
+  // fall back to true when nothing is passed to them
   showTrafficData = false,
   ...props
 }: MapViewWrapperProps) {

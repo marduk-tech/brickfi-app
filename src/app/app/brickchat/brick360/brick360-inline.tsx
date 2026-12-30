@@ -9,7 +9,11 @@ import { useFetchLvnzyProjectBySlug } from "@/hooks/use-lvnzy-project";
 import DynamicReactIcon from "@/components/common/dynamic-react-icon";
 
 import { BRICK360_CATEGORY, Brick360CategoryInfo } from "@/libs/constants";
-import { getCategoryScore, getOverallScore } from "@/libs/lvnzy-helper";
+import {
+  DEFAULT_PILLAR_SCORE,
+  getCategoryScore,
+  getOverallScore,
+} from "@/libs/lvnzy-helper";
 import { COLORS, FONT_SIZE } from "@/theme/style-constants";
 import { LvnzyProject } from "@/types/LvnzyProject";
 import {
@@ -441,17 +445,32 @@ export function Brick360Inline({
     });
   };
 
+  const pillarScores: Record<string, number> = Object.fromEntries(
+    PILLAR_KEYS.map((key) => [
+      key,
+      getCategoryScore(
+        (lvnzyProject?.score as any)?.[key],
+        key as BRICK360_CATEGORY,
+        { quarterRatings: true },
+      ),
+    ]),
+  );
+  // same overall score as on the project's card in the chat - 0 when the
+  // project isn't scored at all
+  const overallScore = getOverallScore(pillarScores);
+
   const tabItems = tabButtons.map((tab) => {
     const isActive = selectedTabKey === tab.key;
-    const categoryScore = PILLAR_KEYS.includes(tab.key)
-      ? (lvnzyProject?.score as any)?.[tab.key]
+    // undefined for the other tabs, 0 for a pillar without a score
+    const pillarScore = PILLAR_KEYS.includes(tab.key)
+      ? pillarScores[tab.key]
       : undefined;
     return {
       key: tab.key,
       title: tab.label,
       iconName: tab.iconName,
       iconSet: tab.iconSet,
-      categoryScore,
+      pillarScore,
       label: (
         <Flex
           align="center"
@@ -553,16 +572,6 @@ export function Brick360Inline({
     .slice(0, 10);
   const previewVideo = (lvnzyProject?.originalProjectId?.media || []).find(
     isPlayableVideo,
-  );
-
-  // same overall score as on the project's card in the chat
-  const overallScore = getOverallScore(
-    Object.fromEntries(
-      PILLAR_KEYS.map((key) => [
-        key,
-        getCategoryScore((lvnzyProject?.score as any)?.[key]),
-      ]),
-    ),
   );
 
   return (
@@ -739,13 +748,15 @@ export function Brick360Inline({
               >
                 {item.title}
               </Typography.Title>
-              {item.categoryScore ? (
-                // pushed to the right edge of the header row
+              {overallScore && item.pillarScore !== undefined ? (
+                // pushed to the right edge of the header row; a pillar
+                // without a score shows the default it counts as, greyed out
                 <Flex
                   style={{ marginLeft: "auto", color: COLORS.textColorDark }}
                 >
                   <ScoreGauge
-                    value={getCategoryScore(item.categoryScore)}
+                    value={item.pillarScore || DEFAULT_PILLAR_SCORE}
+                    muted={!item.pillarScore}
                     width={isMobile ? 42 : 48}
                   />
                 </Flex>
