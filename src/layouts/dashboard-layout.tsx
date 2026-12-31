@@ -109,7 +109,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({
   const { isMobile } = useDevice();
   const router = useRouter();
   const pathname = usePathname();
-  // brickchat lets guests run one query and shows its own sign-in popup
+  // brickchat lets guests run a few queries and shows its own sign-in popup
   const isBrickChatPath =
     pathname === "/app/brickchat" || pathname.startsWith("/app/brickchat/");
   const {

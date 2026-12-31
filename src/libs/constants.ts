@@ -18,6 +18,7 @@ export const apiKey = process.env.NEXT_PUBLIC_API_KEY;
 export const sitemapApiKey = process.env.SITEMAP_API_KEY;
 
 export const queryKeys = {
+  brickchatGuestQueries: "brickchat-guest-queries",
   projects: "projects",
   getProjectById: "getProjectById",
   getLvnzyProjectById: "getLvnzyProjectById",

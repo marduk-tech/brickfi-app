@@ -364,6 +364,27 @@ const claimGuestThread = async (
   if (!res.ok) throw new Error(`claim-guest ${res.status}`);
 };
 
+// A guest's free queries, counted by the backend across all their chats
+interface GuestQueries {
+  limit: number;
+  left: number;
+}
+
+const fetchGuestQueries = async (): Promise<GuestQueries> => {
+  const res = await fetch(`${baseApiUrl}ai/explore-projects/guest-queries`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey || "",
+    },
+    body: JSON.stringify({ guestId: readGuestEntry()?.guestId }),
+  });
+  if (!res.ok) throw new Error(`guest-queries ${res.status}`);
+  const json = await res.json();
+  return json.data;
+};
+
 interface GuestChatEntry {
   guestId: string;
   threadId?: string;
@@ -494,6 +515,18 @@ export function BrickChatCore({
   const askSignIn =
     searchParams.get("asksignin")?.trim().toLowerCase() === "true";
   const signInRequired = askSignIn && !user?._id;
+  // undefined until loaded, or if it can't be - the backend enforces the
+  // limit either way
+  const { data: guestQueries } = useQuery<GuestQueries, Error>({
+    queryKey: [queryKeys.brickchatGuestQueries],
+    queryFn: fetchGuestQueries,
+    enabled: isGuest && !userLoading,
+  });
+  const guestQueriesUsedUp = isGuest && guestQueries?.left === 0;
+  const refreshGuestQueries = () =>
+    queryClient.invalidateQueries({
+      queryKey: [queryKeys.brickchatGuestQueries],
+    });
   // admin-only tools: the thread links button and per-answer feedback
   const isAdmin = user?.role === "admin";
 
@@ -517,6 +550,14 @@ export function BrickChatCore({
     );
   };
   useEffect(() => clearLoginPromptTimer, []);
+
+  // the last free query is answered (or its chat reopened) - ask the guest to
+  // sign in once they've had a moment to read it
+  useEffect(() => {
+    if (guestQueriesUsedUp && activeThreadId && !chatLoading) {
+      scheduleLoginPrompt();
+    }
+  }, [guestQueriesUsedUp, activeThreadId, chatLoading]);
 
   // Mobile: the floating map button sits 12px above the chat input, which is
   // pinned to the bottom of the chat column. It is measured from the input's
@@ -1077,8 +1118,6 @@ export function BrickChatCore({
           opened_via: threadOpenedVia(selectedThreadId),
         });
 
-        if ("guestId" in owner) scheduleLoginPrompt();
-
         setChatHistory(history);
         setActiveThreadId(selectedThreadId);
         let lastIdx = -1;
@@ -1144,6 +1183,9 @@ export function BrickChatCore({
       })
       .finally(() => {
         writeGuestEntry(null);
+        queryClient.removeQueries({
+          queryKey: [queryKeys.brickchatGuestQueries],
+        });
         refreshChatThreads();
         setLoginModalOpen(false);
         setClaimingGuestThread(false);
@@ -1263,8 +1305,8 @@ export function BrickChatCore({
       return;
     }
 
-    // guests only get the one free query
-    if (isGuest && (sharedGuestPreview || readGuestEntry()?.threadId)) {
+    // guests only get a few free queries, none of them in a shared chat
+    if (isGuest && (sharedGuestPreview || guestQueriesUsedUp)) {
       openLoginPrompt();
       return;
     }
@@ -1344,6 +1386,7 @@ export function BrickChatCore({
         if (json?.requiresLogin) {
           // put the question back so it's there after they sign in
           form.setFieldsValue({ question });
+          refreshGuestQueries();
           openLoginPrompt();
           return;
         }
@@ -1480,6 +1523,12 @@ export function BrickChatCore({
         } else if (event.type === "final") {
           answer = event.payload as ExploreAnswer;
           resolvedThreadId = event.meta?.threadId;
+          if (guestId && event.meta?.guestQueries) {
+            queryClient.setQueryData<GuestQueries>(
+              [queryKeys.brickchatGuestQueries],
+              event.meta.guestQueries,
+            );
+          }
         } else if (event.type === "error") {
           throw new Error(event.error || "stream error");
         }
@@ -1530,11 +1579,13 @@ export function BrickChatCore({
 
       if (guestId && resolvedThreadId) {
         writeGuestEntry({ guestId, threadId: resolvedThreadId });
-        scheduleLoginPrompt();
       }
 
       refreshChatThreads();
     } catch (error) {
+      // a failed query isn't counted - a moment later, so the backend has
+      // given it back
+      if (guestId) setTimeout(refreshGuestQueries, 1000);
       // aborted by "New chat" - expected, not a failure to report (an idle
       // abort sets `stalled` and is reported below)
       if ((error as any)?.name === "AbortError" && !stalled) return;
@@ -1898,8 +1949,6 @@ export function BrickChatCore({
                   type="text"
                   style={{
                     alignSelf: "center",
-                    // pushes it to the left edge, the rest stay right-aligned
-                    marginRight: "auto",
                     color: COLORS.primaryColor,
                     fontSize: FONT_SIZE.SUB_TEXT,
                     fontWeight: 500,
@@ -1914,8 +1963,26 @@ export function BrickChatCore({
                   }
                   onClick={openLoginPrompt}
                 >
-                  {isIdle ? "Sign In" : "Sign In To Continue"}
+                  {guestQueriesUsedUp || sharedGuestPreview
+                    ? "Sign In To Continue"
+                    : "Sign In"}
                 </Button>
+              )}
+              {isGuest && !userLoading && (
+                <Typography.Text
+                  style={{
+                    alignSelf: "center",
+                    // pushes it and Sign In to the left edge, the rest stay
+                    // right-aligned
+                    marginRight: "auto",
+                    fontSize: FONT_SIZE.SUB_TEXT,
+                    color: COLORS.textColorMedium,
+                  }}
+                >
+                  {guestQueries && !signInRequired && !sharedGuestPreview
+                    ? `${guestQueries.left}/${guestQueries.limit} free queries left`
+                    : null}
+                </Typography.Text>
               )}
               {/* signed-in users only (so never alongside Sign In above).
                 Works with or without a thread - without one, the reply goes
@@ -2853,7 +2920,7 @@ export function BrickChatCore({
           (loginModalOpen || (signInRequired && !userLoading)) && !user?._id
         }
         // dismissable - a guest who closes it gets it back on their next
-        // submit (see the one-free-query check in handleSearch), or the next
+        // submit (see the free-queries check in handleSearch), or the next
         // project they try to open. Not with ?asksignin=true: signing in is
         // the only way past it.
         closable={!signInRequired}
