@@ -185,17 +185,21 @@ export const getDefaultMapDisplayCards = async (): Promise<ProjectResult[]> => {
 // One project card (same shape as getLvnzyProjectsDisplayCards' entries) by
 // any of its identifiers - originalProjectId, lvnzyProjectId or slug, all
 // resolved server-side (see resolveProjectId in the backend's
-// project-display-cache.service.js). null when nothing matches.
+// project-display-cache.service.js). null when nothing matches. runOnServer:
+// see getLvnzyProjectBySlug - uses the sitemap key, and Next's data cache.
 export const getLvnzyProjectDisplayCard = async (
   idOrSlug: string,
+  runOnServer = false,
 ): Promise<ProjectResult | null> => {
   const res = await fetch(
     `${baseApiUrl}lvnzy-projects/display-cache/${encodeURIComponent(idOrSlug)}`,
     {
-      cache: "no-store",
+      ...(runOnServer
+        ? { next: { revalidate: REPORT_REVALIDATE_SECONDS } }
+        : { cache: "no-store" as const }),
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": apiKey || "",
+        "x-api-key": (runOnServer ? sitemapApiKey || apiKey : apiKey) || "",
       },
     },
   );
